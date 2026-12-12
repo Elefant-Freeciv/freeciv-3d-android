@@ -1,0 +1,6 @@
+{
+  "name": "Freeciv 3D",
+  "description": "Mobile 3D isometric voxel client for Freeciv with native Android Freeciv 3.2.7 server and multiplayer support.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

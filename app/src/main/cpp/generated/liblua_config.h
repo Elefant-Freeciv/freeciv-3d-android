@@ -1,0 +1,14 @@
+#ifndef FC__LIBLUA_CONFIG_H
+#define FC__LIBLUA_CONFIG_H
+
+#define HAVE_MKSTEMP 1
+#define FREECIV_HAVE_UNISTD_H 1
+#define HAVE_POPEN 1
+#define HAVE_PCLOSE 1
+#define HAVE__LONGJMP 1
+#define HAVE__SETJMP 1
+#define HAVE_GMTIME_R 1
+#define HAVE_LOCALTIME_R 1
+#define HAVE_FSEEKO 1
+
+#endif /* FC__LIBLUA_CONFIG_H */

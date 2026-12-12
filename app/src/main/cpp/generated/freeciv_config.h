@@ -1,0 +1,35 @@
+#ifndef FC__FREECIV_CONFIG_H
+#define FC__FREECIV_CONFIG_H
+
+/* Freeciv 3.2.7 Android NDK Public Configuration */
+#define FOLLOWTAG "stable"
+/* C17 mode: let utility/support.h define nullptr as NULL */
+#define FREECIV_HAVE_UNREACHABLE 1
+#define FREECIV_HAVE_PTHREAD 1
+#define FREECIV_HAVE_THREAD_COND 1
+#define FREECIV_AI_MOD_LAST 2
+#define FREECIV_HAVE_SOCKLEN_T 1
+#define FREECIV_STORAGE_DIR "~/.freeciv"
+#define FREECIV_META_URL "https://meta.freeciv.org/metaserver.php"
+#define FREECIV_META_ENABLED
+#define FREECIV_IPV6_SUPPORT 1
+
+#define FREECIV_HAVE_LOCALE_H 1
+#define FREECIV_HAVE_INTTYPES_H 1
+#define FREECIV_HAVE_STDINT_H 1
+#define FREECIV_HAVE_SYS_TYPES_H 1
+#define FREECIV_HAVE_UNISTD_H 1
+#define FREECIV_HAVE_SYS_TIME_H 1
+#define FREECIV_HAVE_SYS_SOCKET_H 1
+#define FREECIV_HAVE_SYS_SELECT_H 1
+#define FREECIV_HAVE_NETINET_IN_H 1
+#define FREECIV_HAVE_DIRENT_H 1
+#define FREECIV_HAVE_STDBOOL_H 1
+#define FREECIV_HAVE_LIBZ 1
+
+#define FREECIV_JSON_PORT 6556
+#define FREECIV_DELTA_PROTOCOL 1
+#define FREECIV_C11_STATIC_ASSERT 1
+#define FREECIV_STATIC_STRLEN 1
+
+#endif /* FC__FREECIV_CONFIG_H */

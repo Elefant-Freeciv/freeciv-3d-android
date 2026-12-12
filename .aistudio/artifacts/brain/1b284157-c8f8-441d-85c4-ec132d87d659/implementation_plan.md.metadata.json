@@ -1,0 +1,6 @@
+{
+  "summary": "Revised implementation plan incorporating the real upstream Freeciv 3.2.7 C server compiled natively for Android via NDK/CMake, dual protocol support for latest stable standard Freeciv TCP servers and Freeciv-web WebSocket servers, pure native Kotlin OpenGL ES 3.0 voxel rendering of all 19 tiles/23 extras/51 units, Freeciv-Go inspired adaptive UI, and classical marble, gold, and crimson banner styling.",
+  "updatedAt": "2026-11-24T17:52:28.369825712Z",
+  "requestFeedback": true,
+  "userFacing": true
+}

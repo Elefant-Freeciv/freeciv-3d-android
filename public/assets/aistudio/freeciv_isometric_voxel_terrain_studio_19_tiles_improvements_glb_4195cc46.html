@@ -1,0 +1,2963 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Freeciv Isometric Voxel Terrain Studio — 19 Tiles, Improvements &amp; GLB</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background: #e9e7e2;
+      color: #1f2937;
+      user-select: none;
+    }
+    #canvas-container {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      background: radial-gradient(circle at 50% 42%, #f4f2ed 0%, #dedbd4 100%);
+    }
+    .glass-panel {
+      background: rgba(255, 255, 255, 0.86);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid rgba(255, 255, 255, 0.72);
+      box-shadow: 0 8px 30px rgba(15, 23, 42, 0.08);
+    }
+    .tile-scroll::-webkit-scrollbar,
+    .panel-scroll::-webkit-scrollbar {
+      height: 5px;
+      width: 5px;
+    }
+    .tile-scroll::-webkit-scrollbar-track,
+    .panel-scroll::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    .tile-scroll::-webkit-scrollbar-thumb,
+    .panel-scroll::-webkit-scrollbar-thumb {
+      background: rgba(100, 116, 139, 0.3);
+      border-radius: 9999px;
+    }
+    .tile-btn.active {
+      background: #1e293b;
+      color: #ffffff;
+      border-color: #1e293b;
+      box-shadow: 0 4px 12px rgba(30, 41, 59, 0.25);
+    }
+    .tile-btn.active .tile-num {
+      background: rgba(255, 255, 255, 0.18);
+      color: #f8fafc;
+    }
+    .imp-chip.active {
+      background: #0f172a;
+      color: #ffffff;
+      border-color: #0f172a;
+    }
+  </style>
+</head>
+<body>
+  <div id="canvas-container"></div>
+
+  <!-- Top Header Bar -->
+  <header class="fixed top-3 left-3 right-3 z-20 flex flex-wrap items-center justify-between gap-2 pointer-events-none">
+    <!-- Active Tile Info Card -->
+    <div class="glass-panel rounded-2xl px-4 py-2.5 flex items-center gap-3 pointer-events-auto max-w-full sm:max-w-md">
+      <div id="tile-badge" class="w-9 h-9 rounded-xl flex items-center justify-center text-white font-bold text-sm shrink-0 shadow-sm" style="background:#388e3c;">
+        01
+      </div>
+      <div class="min-w-0">
+        <div class="flex items-center gap-2">
+          <h1 id="tile-title" class="text-sm sm:text-base font-bold text-slate-800 truncate">Forest</h1>
+          <span id="scene-mode-pill" class="hidden sm:inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold bg-slate-200/80 text-slate-700">Single Tile</span>
+        </div>
+        <p id="tile-subtitle" class="text-xs text-slate-500 truncate">Multi-canopy evergreen &amp; autumn voxel trees, fallen logs, ferns</p>
+      </div>
+    </div>
+
+    <!-- Action Controls -->
+    <div class="glass-panel rounded-2xl p-1.5 flex items-center gap-1 pointer-events-auto flex-wrap">
+      <button id="btn-grid-mode" title="Toggle All 19 Tiles Grid View (G)" class="px-2.5 py-2 rounded-xl text-xs font-medium text-slate-700 hover:bg-slate-200/70 transition flex items-center gap-1.5">
+        <i data-lucide="layout-grid" class="w-4 h-4"></i>
+        <span class="hidden md:inline">All 19 Grid</span>
+      </button>
+      <button id="btn-map-mode" title="Generate Plausible Random 6×6 Map (M)" class="px-2.5 py-2 rounded-xl text-xs font-medium text-slate-700 hover:bg-slate-200/70 transition flex items-center gap-1.5">
+        <i data-lucide="map" class="w-4 h-4"></i>
+        <span class="hidden md:inline">Random Map</span>
+      </button>
+      <button id="btn-new-map" title="Generate New Random Map" class="hidden px-2.5 py-2 rounded-xl text-xs font-semibold bg-teal-600 hover:bg-teal-700 text-white transition flex items-center gap-1">
+        <i data-lucide="dices" class="w-4 h-4"></i>
+        <span class="hidden lg:inline">New Map</span>
+      </button>
+      <button id="btn-blend" title="Dynamically Blend Adjacent Tile Edges (B)" class="px-2.5 py-2 rounded-xl text-xs font-medium text-slate-700 hover:bg-slate-200/70 transition flex items-center gap-1.5">
+        <i data-lucide="blend" class="w-4 h-4"></i>
+        <span class="hidden md:inline">Blend</span>
+      </button>
+      <button id="btn-shuffle" title="Shuffle Grid Neighbors" class="hidden px-2 py-2 rounded-xl text-xs font-medium text-slate-700 hover:bg-slate-200/70 transition flex items-center gap-1">
+        <i data-lucide="shuffle" class="w-4 h-4"></i>
+      </button>
+      <button id="btn-improvements" title="Freeciv Terrain Improvements &amp; Extras (I)" class="px-2.5 py-2 rounded-xl text-xs font-medium text-slate-700 hover:bg-slate-200/70 transition flex items-center gap-1.5">
+        <i data-lucide="hammer" class="w-4 h-4"></i>
+        <span class="hidden sm:inline">Extras</span>
+        <span id="imp-count-badge" class="hidden px-1.5 py-0.2 rounded-full text-[10px] font-bold bg-amber-500 text-white">0</span>
+      </button>
+      <button id="btn-units" title="Freeciv 3D Voxel Units (U)" class="px-2.5 py-2 rounded-xl text-xs font-medium text-slate-700 hover:bg-slate-200/70 transition flex items-center gap-1.5">
+        <i data-lucide="swords" class="w-4 h-4"></i>
+        <span class="hidden sm:inline">Units</span>
+        <span id="unit-count-badge" class="hidden px-1.5 py-0.2 rounded-full text-[10px] font-bold bg-indigo-600 text-white">0</span>
+      </button>
+      <button id="btn-autorotate" title="Toggle Auto-Rotate" class="px-2 py-2 rounded-xl text-xs font-medium text-slate-700 hover:bg-slate-200/70 transition flex items-center gap-1">
+        <i data-lucide="rotate-cw" class="w-4 h-4"></i>
+      </button>
+      <button id="btn-animate" title="Toggle Ambient Animation" class="px-2 py-2 rounded-xl text-xs font-medium bg-emerald-100/80 text-emerald-800 hover:bg-emerald-200/80 transition flex items-center gap-1">
+        <i data-lucide="sparkles" class="w-4 h-4"></i>
+      </button>
+      <button id="btn-reset-cam" title="Reset Isometric Camera" class="p-2 rounded-xl text-slate-700 hover:bg-slate-200/70 transition">
+        <i data-lucide="compass" class="w-4 h-4"></i>
+      </button>
+      <div class="w-px h-5 bg-slate-300/70 mx-0.5"></div>
+      <button id="btn-export-glb" class="px-3 py-2 rounded-xl text-xs font-semibold bg-slate-900 hover:bg-slate-800 active:scale-[0.98] text-white transition flex items-center gap-1.5 shadow-sm">
+        <i data-lucide="download" class="w-4 h-4"></i>
+        <span>Export .GLB</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- Right-Side Compact Stats Pill & Optional Coast Neighbor Control -->
+  <div class="fixed top-20 right-3 z-10 pointer-events-none flex flex-col items-end gap-2">
+    <div class="glass-panel rounded-xl px-3 py-1.5 text-[11px] font-medium text-slate-600 hidden sm:flex items-center gap-3 pointer-events-auto">
+      <span>Meshes: <strong id="stat-meshes" class="text-slate-800">0</strong></span>
+      <span>Triangles: <strong id="stat-tris" class="text-slate-800">0</strong></span>
+    </div>
+
+    <!-- Trident Blending & N/E/S/W Neighbor Controls -->
+    <div id="trident-panel" class="glass-panel rounded-2xl p-3 text-[11px] pointer-events-auto w-64 max-w-[85vw]">
+      <div class="flex items-center justify-between mb-2">
+        <span class="font-bold text-slate-800">Trident Blending</span>
+        <span id="trident-bitmask" class="font-mono text-[10px] px-1.5 py-0.5 rounded bg-slate-200/80 text-slate-700">n1e0s0w1</span>
+      </div>
+      <div class="grid grid-cols-3 gap-1 mb-2">
+        <button data-mstyle="none" class="mstyle-btn px-2 py-1 rounded-lg border border-slate-200 bg-white/80 text-[10px] font-semibold text-slate-700 hover:bg-white">None</button>
+        <button data-mstyle="bool" class="mstyle-btn px-2 py-1 rounded-lg border border-slate-200 bg-white/80 text-[10px] font-semibold text-slate-700 hover:bg-white">Bool</button>
+        <button data-mstyle="full" class="mstyle-btn px-2 py-1 rounded-lg border border-slate-900 bg-slate-900 text-[10px] font-semibold text-white">Full</button>
+      </div>
+      <div class="flex items-center justify-between gap-2 mb-2.5">
+        <span class="text-[10px] font-medium text-slate-600">Feather</span>
+        <input id="blend-radius-slider" type="range" min="1" max="5" value="3" class="w-28 accent-slate-900 h-1.5 cursor-pointer" />
+        <span id="blend-radius-val" class="text-[10px] font-bold text-slate-800 w-5 text-right">3</span>
+      </div>
+      <div id="single-neighbor-card" class="border-t border-slate-200/80 pt-2">
+        <div class="flex items-center justify-between mb-1.5">
+          <span class="text-[10px] font-semibold text-slate-600">Neighbors (N / E / S / W)</span>
+          <div class="flex gap-1">
+            <button id="btn-nb-land" class="px-1.5 py-0.5 rounded bg-emerald-100 hover:bg-emerald-200 text-emerald-800 text-[9px] font-semibold">Land</button>
+            <button id="btn-nb-sea" class="px-1.5 py-0.5 rounded bg-sky-100 hover:bg-sky-200 text-sky-800 text-[9px] font-semibold">Sea</button>
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-1.5">
+          <label class="flex items-center gap-1 bg-white/70 rounded-lg px-1.5 py-1 border border-slate-200/80">
+            <span class="font-bold text-slate-500 text-[10px]">N</span>
+            <select data-side="n" class="nb-select w-full bg-transparent text-[10px] font-medium text-slate-800 outline-none"></select>
+          </label>
+          <label class="flex items-center gap-1 bg-white/70 rounded-lg px-1.5 py-1 border border-slate-200/80">
+            <span class="font-bold text-slate-500 text-[10px]">E</span>
+            <select data-side="e" class="nb-select w-full bg-transparent text-[10px] font-medium text-slate-800 outline-none"></select>
+          </label>
+          <label class="flex items-center gap-1 bg-white/70 rounded-lg px-1.5 py-1 border border-slate-200/80">
+            <span class="font-bold text-slate-500 text-[10px]">S</span>
+            <select data-side="s" class="nb-select w-full bg-transparent text-[10px] font-medium text-slate-800 outline-none"></select>
+          </label>
+          <label class="flex items-center gap-1 bg-white/70 rounded-lg px-1.5 py-1 border border-slate-200/80">
+            <span class="font-bold text-slate-500 text-[10px]">W</span>
+            <select data-side="w" class="nb-select w-full bg-transparent text-[10px] font-medium text-slate-800 outline-none"></select>
+          </label>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Left Collapsible Freeciv Terrain Improvements Drawer -->
+  <aside id="improvements-panel" class="fixed top-20 left-3 bottom-20 z-20 w-72 max-w-[85vw] glass-panel rounded-2xl p-3.5 flex flex-col gap-2.5 hidden">
+    <div class="flex items-center justify-between border-b border-slate-200/80 pb-2">
+      <div>
+        <h2 class="text-xs font-bold text-slate-800 uppercase tracking-wider">Freeciv Improvements</h2>
+        <p class="text-[11px] text-slate-500">Toggle 3D extras on active tile</p>
+      </div>
+      <div class="flex items-center gap-1">
+        <button id="btn-clear-imps" class="px-2 py-1 rounded-lg text-[10px] font-semibold bg-slate-200/80 hover:bg-slate-300 text-slate-700 transition">Clear</button>
+        <button id="btn-close-imps" class="p-1 rounded-lg hover:bg-slate-200/80 text-slate-500">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+    </div>
+    <div id="improvements-list" class="panel-scroll flex-1 overflow-y-auto pr-1 space-y-3 text-xs">
+      <!-- Populated by JS -->
+    </div>
+  </aside>
+
+  <!-- Collapsible Freeciv Units Drawer (All 51 Units) -->
+  <aside id="units-panel" class="fixed top-20 left-3 bottom-20 z-20 w-76 max-w-[88vw] glass-panel rounded-2xl p-3.5 flex flex-col gap-2.5 hidden">
+    <div class="flex items-center justify-between border-b border-slate-200/80 pb-2">
+      <div>
+        <h2 class="text-xs font-bold text-slate-800 uppercase tracking-wider">Freeciv Units (51)</h2>
+        <p class="text-[11px] text-slate-500">Add voxel units to tile or inspect solo</p>
+      </div>
+      <div class="flex items-center gap-1">
+        <button id="btn-unit-pedestal" title="Toggle Solo Pedestal View" class="px-2 py-1 rounded-lg text-[10px] font-semibold bg-slate-200/80 hover:bg-slate-300 text-slate-700 transition">Solo</button>
+        <button id="btn-clear-units" class="px-2 py-1 rounded-lg text-[10px] font-semibold bg-slate-200/80 hover:bg-slate-300 text-slate-700 transition">Clear</button>
+        <button id="btn-close-units" class="p-1 rounded-lg hover:bg-slate-200/80 text-slate-500">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+    </div>
+    <input id="unit-search" type="text" placeholder="Filter 51 units..." class="w-full px-2.5 py-1.5 rounded-xl border border-slate-200/90 bg-white/80 text-xs text-slate-800 outline-none focus:border-slate-400" />
+    <div id="units-list" class="panel-scroll flex-1 overflow-y-auto pr-1 space-y-3 text-xs">
+      <!-- Populated by JS -->
+    </div>
+  </aside>
+
+  <!-- Bottom Tile Switcher Dock -->
+  <nav class="fixed bottom-3 left-3 right-3 z-20 flex justify-center pointer-events-none">
+    <div class="glass-panel rounded-2xl p-2 max-w-full pointer-events-auto flex items-center gap-1.5">
+      <button id="btn-prev" title="Previous Tile (Left Arrow)" class="p-2 rounded-xl text-slate-600 hover:bg-slate-200/70 transition shrink-0">
+        <i data-lucide="chevron-left" class="w-4 h-4"></i>
+      </button>
+      <div id="tile-switcher" class="tile-scroll flex items-center gap-1.5 overflow-x-auto px-0.5 py-0.5">
+        <!-- Populated by JS -->
+      </div>
+      <button id="btn-next" title="Next Tile (Right Arrow)" class="p-2 rounded-xl text-slate-600 hover:bg-slate-200/70 transition shrink-0">
+        <i data-lucide="chevron-right" class="w-4 h-4"></i>
+      </button>
+    </div>
+  </nav>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="fixed bottom-20 left-1/2 -translate-x-1/2 z-30 glass-panel rounded-xl px-4 py-2.5 text-xs font-medium text-slate-800 flex items-center gap-2 opacity-0 pointer-events-none transition-all duration-200 translate-y-2">
+    <i data-lucide="check-circle-2" class="w-4 h-4 text-emerald-600 shrink-0"></i>
+    <span id="toast-msg">Exported GLB</span>
+  </div>
+
+  <script>
+    // =========================================================================
+    // 1. TILE METADATA (All 13 Freeciv Terrains + 6 Settlement/Farm Variants = 19)
+    // =========================================================================
+    const TILES_META = [
+      { id: 'forest',     num: '01', name: 'Forest',                  color: '#388e3c', isWater: false, desc: 'Freeciv Forest — multi-canopy deciduous & autumn trees, logs, ferns & mushrooms' },
+      { id: 'meadow',     num: '02', name: 'Grassland',               color: '#7cb342', isWater: false, desc: 'Freeciv Grassland — stepped lush meadow, boulders, shrubs & wildflowers' },
+      { id: 'plains',     num: '03', name: 'Plains',                  color: '#b59a3a', isWater: false, desc: 'Freeciv Plains — golden-olive steppe, acacia scrub trees, wheat grass & rocks' },
+      { id: 'jungle',     num: '04', name: 'Jungle',                  color: '#1b6e2d', isWater: false, desc: 'Freeciv Jungle — towering rainforest canopy, vines, orchids & tropical floor' },
+      { id: 'hills',      num: '05', name: 'Hills',                   color: '#689f38', isWater: false, desc: 'Freeciv Hills — contour-stepped green hills, winding valley trail & shrubs' },
+      { id: 'mountains',  num: '06', name: 'Mountains',               color: '#607d8b', isWater: false, desc: 'Freeciv Mountains — jagged snow-capped granite peaks, glacial tarn & cabin' },
+      { id: 'desert',     num: '07', name: 'Desert',                  color: '#d9822b', isWater: false, desc: 'Freeciv Desert — layered sand dunes, terracotta mesas, oasis pond & palms' },
+      { id: 'swamp',      num: '08', name: 'Swamp',                   color: '#4a6b3b', isWater: false, desc: 'Freeciv Swamp — murky moss-rimmed water, gnarled cypresses, vines, cattails & lily pads' },
+      { id: 'tundra',     num: '09', name: 'Tundra',                  color: '#8c6d46', isWater: false, desc: 'Freeciv Tundra — permafrost lichen & heather, snowdrifts, cairn & tent' },
+      { id: 'ice',        num: '10', name: 'Glacier',                 color: '#29b6f6', isWater: false, desc: 'Freeciv Glacier — translucent ice spires, snowdrifts, crevasse & penguins' },
+      { id: 'coast',      num: '11', name: 'Ocean (Coast)',           color: '#0097a7', isWater: true,  desc: 'Freeciv Coast — dynamic grassy/sandy shore ONLY on sides adjacent to land' },
+      { id: 'lake',       num: '12', name: 'Lake',                    color: '#0288d1', isWater: true,  desc: 'Freeciv Lake — freshwater inland basin with reedy banks, lily pads & shallows' },
+      { id: 'ocean',      num: '13', name: 'Deep Ocean',              color: '#1565c0', isWater: true,  desc: 'Freeciv Deep Ocean — translucent abyssal water, seamount ridge & whitecaps' },
+      { id: 'city',       num: '14', name: 'Metropolis',              color: '#546e7a', isWater: false, desc: 'Modern City — skyscrapers, brick mid-rises, central park & vehicles' },
+      { id: 'ancient',    num: '15', name: 'Ancient City',            color: '#c89b3c', isWater: false, desc: 'Ancient Classical — colonnaded marble temple, amphitheater, obelisk & agora' },
+      { id: 'medieval',   num: '16', name: 'Medieval Town',           color: '#6d4c41', isWater: false, desc: 'Medieval Town — grand castle keep, guildhall spire, Tudor townhouses, market stalls & well' },
+      { id: 'homestead',  num: '17', name: 'Pastoral Homestead',      color: '#8d6e63', isWater: false, desc: 'Pastoral Farm — timber cottages, fenced garden plots, hay bales & sheep' },
+      { id: 'watermill',  num: '18', name: 'Watermill Farm',          color: '#d4a024', isWater: false, desc: 'Canal Farm — stone watermill with turning wheel, thatched barns & wheat' },
+      { id: 'redbarn',    num: '19', name: 'Red Barn Cropland',       color: '#c62828', isWater: false, desc: 'Modern Farm — twin red barns with silos, dense crop rows, tractor & cows' }
+    ];
+
+    const META_BY_ID = Object.fromEntries(TILES_META.map(m => [m.id, m]));
+
+    // Complete Freeciv Terrain Improvements / Extras Catalogue (23 items)
+    const FREECIV_IMPROVEMENTS = [
+      { cat: 'Infrastructure', items: [
+        { id: 'road',     name: 'Road',       desc: 'Cobbled & gravel road' },
+        { id: 'railroad', name: 'Railroad',   desc: 'Timber ties & steel rails' },
+        { id: 'maglev',   name: 'MagLev',     desc: 'Elevated cyan guideway' },
+        { id: 'river',    name: 'River',      desc: 'Winding freshwater stream' },
+        { id: 'canal',    name: 'Canal',      desc: 'Stone-walled ship canal' },
+        { id: 'bridge',   name: 'Bridge / Quay', desc: 'Arched stone & timber span' }
+      ]},
+      { cat: 'Agriculture & Extraction', items: [
+        { id: 'irrigation', name: 'Irrigation', desc: 'Water ditches & green strips' },
+        { id: 'farmland',   name: 'Farmland',   desc: 'Irrigated wheat & crop rows' },
+        { id: 'mine',       name: 'Mine',       desc: 'Mine shaft, cart & ore heap' },
+        { id: 'oil_well',   name: 'Oil Well',   desc: 'Pumpjack & storage tank' },
+        { id: 'oil_platform', name: 'Oil Platform', desc: 'Offshore steel rig & derrick' }
+      ]},
+      { cat: 'Bases & Outposts', items: [
+        { id: 'fort',     name: 'Fort',       desc: 'Wooden palisade & tower' },
+        { id: 'fortress', name: 'Fortress',   desc: 'Stone bastion & banner' },
+        { id: 'castle',   name: 'Castle',     desc: 'Fortified keep & gatehouse' },
+        { id: 'bunker',   name: 'Bunker',     desc: 'Reinforced concrete pillbox' },
+        { id: 'airstrip', name: 'Airstrip',   desc: 'Runway strip & windsock' },
+        { id: 'airbase',  name: 'Airbase',    desc: 'Hangar, tower & radar dish' },
+        { id: 'buoy',     name: 'Buoy',       desc: 'Floating maritime beacon' },
+        { id: 'hideout',  name: 'Hideout',    desc: 'Camouflaged ranger camp' }
+      ]},
+      { cat: 'Sites & Hazards', items: [
+        { id: 'village',   name: 'Tribe Village', desc: 'Thatched huts & totem' },
+        { id: 'ruins',     name: 'Ruins',         desc: 'Mossy broken stone pillars' },
+        { id: 'pollution', name: 'Pollution',     desc: 'Toxic sludge & smokestack' },
+        { id: 'fallout',   name: 'Fallout',       desc: 'Glowing radioactive craters' }
+      ]}
+    ];
+
+    // Edge profiles for dynamic neighbor height & color blending
+    const EDGE_PROFILES = {
+      forest:    { h: 0.26, colors: ['#558b2f', '#689f38', '#4d7c2b'], plinth: 'soil' },
+      meadow:    { h: 0.40, colors: ['#8bc34a', '#7cb342', '#9ccc65'], plinth: 'soil' },
+      plains:    { h: 0.30, colors: ['#b8a040', '#a39338', '#cbb252'], plinth: 'soil' },
+      jungle:    { h: 0.28, colors: ['#2e6b34', '#387d3e', '#245929'], plinth: 'soil' },
+      hills:     { h: 0.36, colors: ['#7cb342', '#689f38', '#d5bc8f'], plinth: 'soil' },
+      mountains: { h: 0.36, colors: ['#545b63', '#4c8c2b', '#727a84'], plinth: 'soil' },
+      desert:    { h: 0.34, colors: ['#edd5a7', '#e2c38d', '#c87d4b'], plinth: 'sand' },
+      swamp:     { h: 0.26, colors: ['#4a5d2e', '#3e6347', '#4e4431'], plinth: 'swamp', waterY: 0.22 },
+      tundra:    { h: 0.32, colors: ['#7a8a4b', '#eef4f8', '#a64d32'], plinth: 'soil' },
+      ice:       { h: 0.38, colors: ['#eef6fc', '#b3e5fc', '#29b6f6'], plinth: 'ice', waterY: 0.24 },
+      coast:     { h: 0.16, colors: ['#26c6da', '#64e5ee', '#e6cf9e'], plinth: 'sand', waterY: 0.16 },
+      lake:      { h: 0.24, colors: ['#689f38', '#4e7c29', '#0288d1'], plinth: 'soil', waterY: 0.18 },
+      ocean:     { h: 0.16, colors: ['#1565c0', '#1e88e5', '#0d47a1'], plinth: 'ocean', waterY: 0.16 },
+      city:      { h: 0.24, colors: ['#b5bac0', '#9ea5ad', '#78909c'], plinth: 'soil' },
+      ancient:   { h: 0.24, colors: ['#e6d3ab', '#dcc698', '#c8b084'], plinth: 'sand' },
+      medieval:  { h: 0.24, colors: ['#558b2f', '#7b8085', '#689f38'], plinth: 'soil' },
+      homestead: { h: 0.25, colors: ['#7cb342', '#8bc34a', '#b89a70'], plinth: 'soil' },
+      watermill: { h: 0.25, colors: ['#7cb342', '#689f38', '#95a5a6'], plinth: 'soil' },
+      redbarn:   { h: 0.25, colors: ['#7cb342', '#5e9e3c', '#a88a64'], plinth: 'soil' }
+    };
+
+    function isLandId(id) {
+      if (!id) return false;
+      return id !== 'ocean' && id !== 'coast' && id !== 'lake';
+    }
+
+    // =========================================================================
+    // 2. FAST MERGED VOXEL GEOMETRY BUILDER (sRGB->Linear + GLB Compatible)
+    // =========================================================================
+    class VoxelBuilder {
+      constructor() {
+        this.buckets = new Map();
+      }
+
+      static getMaterial(hex, opts = {}) {
+        const key = `${hex}_${opts.roughness ?? 0.85}_${opts.metalness ?? 0.04}_${opts.opacity ?? 1}_${opts.transparent ? 1 : 0}`;
+        if (!VoxelBuilder._matCache) VoxelBuilder._matCache = new Map();
+        if (VoxelBuilder._matCache.has(key)) return { key, mat: VoxelBuilder._matCache.get(key) };
+        const mat = new THREE.MeshStandardMaterial({
+          color: new THREE.Color(hex).convertSRGBToLinear(),
+          roughness: opts.roughness ?? 0.85,
+          metalness: opts.metalness ?? 0.04,
+          transparent: !!opts.transparent,
+          opacity: opts.opacity ?? 1.0,
+          flatShading: false
+        });
+        VoxelBuilder._matCache.set(key, mat);
+        return { key, mat };
+      }
+
+      addBox(cx, cy, cz, sx, sy, sz, hex, opts = {}) {
+        const { key, mat } = VoxelBuilder.getMaterial(hex, opts);
+        let b = this.buckets.get(key);
+        if (!b) {
+          b = { mat, positions: [], normals: [], uvs: [], indices: [], vCount: 0 };
+          this.buckets.set(key, b);
+        }
+
+        const hx = sx * 0.5, hy = sy * 0.5, hz = sz * 0.5;
+        const x0 = cx - hx, x1 = cx + hx;
+        const y0 = cy - hy, y1 = cy + hy;
+        const z0 = cz - hz, z1 = cz + hz;
+
+        const faces = [
+          { n: [ 1, 0, 0], v: [[x1,y0,z1],[x1,y0,z0],[x1,y1,z0],[x1,y1,z1]] },
+          { n: [-1, 0, 0], v: [[x0,y0,z0],[x0,y0,z1],[x0,y1,z1],[x0,y1,z0]] },
+          { n: [ 0, 1, 0], v: [[x0,y1,z1],[x1,y1,z1],[x1,y1,z0],[x0,y1,z0]] },
+          { n: [ 0,-1, 0], v: [[x0,y0,z0],[x1,y0,z0],[x1,y0,z1],[x0,y0,z1]] },
+          { n: [ 0, 0, 1], v: [[x0,y0,z1],[x1,y0,z1],[x1,y1,z1],[x0,y1,z1]] },
+          { n: [ 0, 0,-1], v: [[x1,y0,z0],[x0,y0,z0],[x0,y1,z0],[x1,y1,z0]] }
+        ];
+
+        for (let f = 0; f < 6; f++) {
+          const face = faces[f];
+          const base = b.vCount;
+          for (let i = 0; i < 4; i++) {
+            b.positions.push(face.v[i][0], face.v[i][1], face.v[i][2]);
+            b.normals.push(face.n[0], face.n[1], face.n[2]);
+          }
+          b.uvs.push(0,0, 1,0, 1,1, 0,1);
+          b.indices.push(base, base + 1, base + 2, base, base + 2, base + 3);
+          b.vCount += 4;
+        }
+      }
+
+      addCell(gx, gz, yBottom, yTop, hex, opts = {}) {
+        const cell = 0.5;
+        const cx = -4.75 + gx * cell;
+        const cz = -4.75 + gz * cell;
+        const sy = yTop - yBottom;
+        if (sy <= 0.001) return;
+        this.addBox(cx, yBottom + sy * 0.5, cz, cell, sy, cell, hex, opts);
+      }
+
+      buildGroup(name = 'VoxelLayer') {
+        const group = new THREE.Group();
+        group.name = name;
+        for (const [key, b] of this.buckets.entries()) {
+          if (b.vCount === 0) continue;
+          const geom = new THREE.BufferGeometry();
+          geom.setAttribute('position', new THREE.Float32BufferAttribute(b.positions, 3));
+          geom.setAttribute('normal', new THREE.Float32BufferAttribute(b.normals, 3));
+          geom.setAttribute('uv', new THREE.Float32BufferAttribute(b.uvs, 2));
+          geom.setIndex(b.indices);
+          geom.computeBoundingSphere();
+          const mesh = new THREE.Mesh(geom, b.mat);
+          mesh.name = `${name}_mat_${key.split('_')[0].replace('#', '')}`;
+          mesh.castShadow = !b.mat.transparent;
+          mesh.receiveShadow = true;
+          group.add(mesh);
+        }
+        return group;
+      }
+    }
+
+    function mulberry32(a) {
+      return function() {
+        let t = a += 0x6D2B79F5;
+        t = Math.imul(t ^ (t >>> 15), t | 1);
+        t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+      };
+    }
+
+    // Dynamic Trident-style neighbor edge blender for any cell (gx, gz)
+    function blendCellWithNeighbors(gx, gz, baseH, baseCol, neighbors, rng, selfId = null) {
+      if (!neighbors || matchStyle === 'none') return { h: baseH, col: baseCol };
+      let h = baseH;
+      let col = baseCol;
+      const radius = Math.max(1, blendRadius);
+      const checks = [
+        { dist: gz,      nb: neighbors.n },
+        { dist: 19 - gz, nb: neighbors.s },
+        { dist: gx,      nb: neighbors.w },
+        { dist: 19 - gx, nb: neighbors.e }
+      ];
+      for (const ch of checks) {
+        if (!ch.nb || ch.dist >= radius) continue;
+        const prof = EDGE_PROFILES[ch.nb];
+        if (!prof) continue;
+        if (matchStyle === 'bool') {
+          // Trident bool matching: smooth shoreline/land-edge step only when neighbor differs in land/water
+          const selfLand = selfId ? isLandId(selfId) : true;
+          const nbLand = isLandId(ch.nb);
+          if (selfLand === nbLand) continue;
+          const w = (radius - ch.dist) / (radius * 2.0);
+          h = h * (1 - w) + prof.h * w;
+          if (ch.dist === 0 && rng() < 0.6) col = prof.colors[0];
+        } else {
+          // Trident full matching: smooth per-biome elevation + dithered color transition
+          const w = ((radius - ch.dist) / radius) * 0.55;
+          h = h * (1 - w) + prof.h * w;
+          if (rng() < w * 1.15) {
+            col = prof.colors[Math.floor(rng() * prof.colors.length)];
+          }
+        }
+      }
+      return { h: Math.max(0.14, h), col };
+    }
+
+    function addStandardPlinth(vb, style = 'soil') {
+      if (style === 'soil') {
+        vb.addBox(0, -1.05, 0, 10, 0.40, 10, '#462c1c');
+        vb.addBox(0, -0.65, 0, 10, 0.40, 10, '#6a442a');
+        vb.addBox(0, -0.225, 0, 10, 0.45, 10, '#8a5d3b');
+      } else if (style === 'sand') {
+        vb.addBox(0, -1.05, 0, 10, 0.40, 10, '#8b6843');
+        vb.addBox(0, -0.65, 0, 10, 0.40, 10, '#b58d58');
+        vb.addBox(0, -0.225, 0, 10, 0.45, 10, '#d8b77e');
+      } else if (style === 'ocean') {
+        vb.addBox(0, -1.05, 0, 10, 0.40, 10, '#0d2235');
+        vb.addBox(0, -0.65, 0, 10, 0.40, 10, '#13314c');
+        vb.addBox(0, -0.225, 0, 10, 0.45, 10, '#1a4263');
+      } else if (style === 'ice') {
+        vb.addBox(0, -1.05, 0, 10, 0.40, 10, '#15324d');
+        vb.addBox(0, -0.65, 0, 10, 0.40, 10, '#23537a');
+        vb.addBox(0, -0.225, 0, 10, 0.45, 10, '#3a7ca5');
+      } else if (style === 'swamp') {
+        vb.addBox(0, -1.05, 0, 10, 0.40, 10, '#2a241b');
+        vb.addBox(0, -0.65, 0, 10, 0.40, 10, '#3d3626');
+        vb.addBox(0, -0.225, 0, 10, 0.45, 10, '#4f4a32');
+      }
+    }
+
+    function addVoxelTree(vb, cx, yBase, cz, scale, canopyColor, shadeColor, trunkColor = '#543828') {
+      const th = 1.15 * scale;
+      const tw = 0.34 * scale;
+      vb.addBox(cx, yBase + th * 0.5, cz, tw, th, tw, trunkColor);
+      vb.addBox(cx, yBase + 0.08 * scale, cz, tw * 1.45, 0.16 * scale, tw * 1.45, trunkColor);
+      const cy = yBase + th;
+      vb.addBox(cx, cy + 0.30 * scale, cz, 1.35 * scale, 0.60 * scale, 1.35 * scale, shadeColor);
+      vb.addBox(cx, cy + 0.65 * scale, cz, 1.50 * scale, 0.55 * scale, 1.15 * scale, canopyColor);
+      vb.addBox(cx, cy + 0.65 * scale, cz, 1.15 * scale, 0.55 * scale, 1.50 * scale, canopyColor);
+      vb.addBox(cx, cy + 1.05 * scale, cz, 1.10 * scale, 0.45 * scale, 1.10 * scale, canopyColor);
+      vb.addBox(cx, cy + 1.32 * scale, cz, 0.65 * scale, 0.25 * scale, 0.65 * scale, canopyColor);
+    }
+
+    function addPineTree(vb, cx, yBase, cz, scale = 1.0, c1 = '#2e6138', c2 = '#3c7a47') {
+      vb.addBox(cx, yBase + 0.25 * scale, cz, 0.22 * scale, 0.5 * scale, 0.22 * scale, '#4e342e');
+      vb.addBox(cx, yBase + 0.55 * scale, cz, 0.9 * scale, 0.35 * scale, 0.9 * scale, c1);
+      vb.addBox(cx, yBase + 0.85 * scale, cz, 0.7 * scale, 0.35 * scale, 0.7 * scale, c2);
+      vb.addBox(cx, yBase + 1.15 * scale, cz, 0.45 * scale, 0.32 * scale, 0.45 * scale, c2);
+      vb.addBox(cx, yBase + 1.4 * scale, cz, 0.22 * scale, 0.22 * scale, 0.22 * scale, c2);
+    }
+
+    function addSheep(vb, cx, yBase, cz, rot90 = false) {
+      const w = rot90 ? 0.30 : 0.42;
+      const d = rot90 ? 0.42 : 0.30;
+      vb.addBox(cx, yBase + 0.22, cz, w, 0.24, d, '#f4f1ea');
+      vb.addBox(cx + (rot90 ? 0 : 0.22), yBase + 0.26, cz + (rot90 ? 0.22 : 0), 0.16, 0.16, 0.16, '#3a3532');
+      vb.addBox(cx - w*0.3, yBase + 0.06, cz - d*0.3, 0.07, 0.12, 0.07, '#3a3532');
+      vb.addBox(cx + w*0.3, yBase + 0.06, cz - d*0.3, 0.07, 0.12, 0.07, '#3a3532');
+      vb.addBox(cx - w*0.3, yBase + 0.06, cz + d*0.3, 0.07, 0.12, 0.07, '#3a3532');
+      vb.addBox(cx + w*0.3, yBase + 0.06, cz + d*0.3, 0.07, 0.12, 0.07, '#3a3532');
+    }
+
+    function addCow(vb, cx, yBase, cz, rot90 = false) {
+      const w = rot90 ? 0.32 : 0.52;
+      const d = rot90 ? 0.52 : 0.32;
+      vb.addBox(cx, yBase + 0.26, cz, w, 0.28, d, '#f5f5f5');
+      vb.addBox(cx, yBase + 0.31, cz + (rot90 ? 0.04 : 0), w * 0.45, 0.20, d * 0.85, '#2b2b2b');
+      vb.addBox(cx + (rot90 ? 0 : 0.28), yBase + 0.30, cz + (rot90 ? 0.28 : 0), 0.18, 0.18, 0.18, '#2b2b2b');
+      vb.addBox(cx - w*0.32, yBase + 0.07, cz - d*0.32, 0.08, 0.14, 0.08, '#2b2b2b');
+      vb.addBox(cx + w*0.32, yBase + 0.07, cz - d*0.32, 0.08, 0.14, 0.08, '#2b2b2b');
+      vb.addBox(cx - w*0.32, yBase + 0.07, cz + d*0.32, 0.08, 0.14, 0.08, '#2b2b2b');
+      vb.addBox(cx + w*0.32, yBase + 0.07, cz + d*0.32, 0.08, 0.14, 0.08, '#2b2b2b');
+    }
+
+    function addPitchedBuilding(vb, cx, yBase, cz, w, h, d, wallColor, roofColor, trimColor, rotY90 = false) {
+      const bw = rotY90 ? d : w;
+      const bd = rotY90 ? w : d;
+      vb.addBox(cx, yBase + h * 0.5, cz, bw, h, bd, wallColor);
+      vb.addBox(cx - bw*0.48, yBase + h*0.5, cz - bd*0.48, 0.12, h, 0.12, trimColor);
+      vb.addBox(cx + bw*0.48, yBase + h*0.5, cz - bd*0.48, 0.12, h, 0.12, trimColor);
+      vb.addBox(cx - bw*0.48, yBase + h*0.5, cz + bd*0.48, 0.12, h, 0.12, trimColor);
+      vb.addBox(cx + bw*0.48, yBase + h*0.5, cz + bd*0.48, 0.12, h, 0.12, trimColor);
+      vb.addBox(cx, yBase + 0.30, cz + bd * 0.51, 0.32, 0.55, 0.06, '#4e342e');
+      vb.addBox(cx - bw * 0.25, yBase + h * 0.55, cz + bd * 0.51, 0.22, 0.22, 0.06, '#e3f2fd');
+      vb.addBox(cx + bw * 0.25, yBase + h * 0.55, cz + bd * 0.51, 0.22, 0.22, 0.06, '#e3f2fd');
+      const steps = 4;
+      for (let s = 0; s < steps; s++) {
+        const frac = s / steps;
+        const ry = yBase + h + s * 0.22 + 0.11;
+        if (!rotY90) {
+          vb.addBox(cx, ry, cz, bw + 0.26, 0.22, bd * (1.12 - frac * 0.78), roofColor);
+        } else {
+          vb.addBox(cx, ry, cz, bw * (1.12 - frac * 0.78), 0.22, bd + 0.26, roofColor);
+        }
+      }
+    }
+
+    // =========================================================================
+    // 3. ALL 19 TILE GENERATORS (Neighbor-aware for smooth dynamic transitions)
+    // =========================================================================
+    const TILE_BUILDERS = {
+
+      // 01: FREECIV FOREST
+      forest(nb) {
+        const root = new THREE.Group();
+        root.name = 'Tile_01_Forest';
+        const rng = mulberry32(101);
+        const vb = new VoxelBuilder();
+        addStandardPlinth(vb, 'soil');
+
+        const grassPalette = ['#558b2f', '#689f38', '#4d7c2b', '#7cb342'];
+        for (let gx = 0; gx < 20; gx++) {
+          for (let gz = 0; gz < 20; gz++) {
+            const r = rng();
+            const isDirt = (gx + gz > 14 && gx + gz < 21 && r > 0.72);
+            const rawH = r > 0.8 ? 0.32 : 0.22;
+            const rawCol = isDirt ? '#6f5236' : grassPalette[Math.floor(r * grassPalette.length)];
+            const { h, col } = blendCellWithNeighbors(gx, gz, rawH, rawCol, nb, rng, 'coast');
+            vb.addCell(gx, gz, 0, h, col);
+          }
+        }
+
+        const trees = [
+          [-3.4, -3.4, 1.25, '#689f38', '#4e7c29'], [-1.2, -3.5, 1.35, '#8bc34a', '#558b2f'],
+          [ 1.3, -3.4, 1.20, '#388e3c', '#256029'], [ 3.4, -3.1, 1.15, '#689f38', '#4d7c2b'],
+          [-3.5, -1.0, 1.30, '#7cb342', '#558b2f'], [-1.3, -1.2, 1.15, '#e67e22', '#b95812'],
+          [ 1.1, -1.1, 1.25, '#2e7d32', '#1b5e20'], [ 3.5, -0.8, 1.30, '#e67e22', '#c05a11'],
+          [-3.2,  1.4, 1.15, '#2e7d32', '#1b5e20'], [-0.9,  1.2, 1.22, '#f39c12', '#c8770a'],
+          [ 1.4,  1.3, 1.18, '#8bc34a', '#689f38'], [ 3.3,  1.6, 1.10, '#d35400', '#9e3e00'],
+          [-1.8,  3.3, 1.05, '#7cb342', '#558b2f'], [ 0.8,  3.4, 1.12, '#e67e22', '#b95812'],
+          [ 3.2,  3.5, 0.95, '#388e3c', '#256029']
+        ];
+        trees.forEach(([tx, tz, sc, c1, c2]) => addVoxelTree(vb, tx, 0.22, tz, sc, c1, c2));
+
+        vb.addBox(-0.1, 0.34, 2.5, 1.4, 0.24, 0.26, '#5d4037');
+        vb.addBox(-2.4, 0.32, 0.2, 0.26, 0.22, 1.1, '#4e342e');
+        for (let i = 0; i < 20; i++) {
+          const bx = -4.0 + rng() * 8.0, bz = -4.0 + rng() * 8.0;
+          if (rng() > 0.35) {
+            vb.addBox(bx, 0.38, bz, 0.38, 0.28, 0.38, rng() > 0.5 ? '#558b2f' : '#33691e');
+          } else {
+            vb.addBox(bx, 0.30, bz, 0.08, 0.12, 0.08, '#f5f5f5');
+            vb.addBox(bx, 0.38, bz, 0.16, 0.09, 0.16, '#d32f2f');
+          }
+        }
+        root.add(vb.buildGroup('Forest_Static'));
+        return root;
+      },
+
+      // 02: FREECIV GRASSLAND
+      meadow(nb) {
+        const root = new THREE.Group();
+        root.name = 'Tile_02_Grassland';
+        const rng = mulberry32(202);
+        const vb = new VoxelBuilder();
+        addStandardPlinth(vb, 'soil');
+
+        for (let gx = 0; gx < 20; gx++) {
+          for (let gz = 0; gz < 20; gz++) {
+            const dx = (gx - 9.5) / 9.5, dz = (gz - 9.5) / 9.5;
+            const dist = Math.sqrt(dx * dx + dz * dz);
+            let rawH = 0.25, rawCol = '#8bc34a';
+            if (dist > 0.58) { rawH = 0.50; rawCol = '#7cb342'; }
+            if (dist > 0.82 && (gx < 12 || gz < 12)) { rawH = 0.75; rawCol = '#689f38'; }
+            if (rng() > 0.82) rawCol = '#9ccc65';
+
+            const { h, col } = blendCellWithNeighbors(gx, gz, rawH, rawCol, nb, rng);
+            vb.addCell(gx, gz, 0, h, col);
+
+            const r = rng();
+            if (r > 0.86) {
+              const fx = -4.75 + gx * 0.5 + (rng() - 0.5) * 0.2;
+              const fz = -4.75 + gz * 0.5 + (rng() - 0.5) * 0.2;
+              const flowerColors = ['#fdd835', '#f48fb1', '#ffffff', '#64b5f6'];
+              vb.addBox(fx, h + 0.07, fz, 0.08, 0.14, 0.08, '#43a047');
+              vb.addBox(fx, h + 0.16, fz, 0.16, 0.08, 0.16, flowerColors[Math.floor(rng() * 4)]);
+            } else if (r < 0.05) {
+              vb.addBox(-4.75 + gx * 0.5, h + 0.18, -4.75 + gz * 0.5, 0.42, 0.36, 0.42, '#4e7c29');
+            }
+          }
+        }
+        [[-2.8, -2.5, 0.8, 0.7], [2.9, -1.6, 0.7, 0.8], [-1.9, 2.7, 0.55, 0.6]].forEach(([rx, rz, rw, rh]) => {
+          vb.addBox(rx, 0.5 + rh * 0.4, rz, rw, rh * 0.8, rw * 0.9, '#8c8f94');
+        });
+        root.add(vb.buildGroup('Grassland_Static'));
+        return root;
+      },
+
+      // 03: FREECIV PLAINS
+      plains(nb) {
+        const root = new THREE.Group();
+        root.name = 'Tile_03_Plains';
+        const rng = mulberry32(3030);
+        const vb = new VoxelBuilder();
+        addStandardPlinth(vb, 'soil');
+
+        for (let gx = 0; gx < 20; gx++) {
+          for (let gz = 0; gz < 20; gz++) {
+            const swell = Math.sin(gx * 0.3) * Math.cos(gz * 0.25) * 0.12;
+            const rawH = Math.max(0.24, Math.round((0.30 + swell) / 0.12) * 0.12);
+            const r = rng();
+            const rawCol = r > 0.6 ? '#c4aa48' : (r > 0.28 ? '#a89a3e' : '#8e8c3a');
+            const { h, col } = blendCellWithNeighbors(gx, gz, rawH, rawCol, nb, rng);
+            vb.addCell(gx, gz, 0, h, col);
+
+            if (r > 0.88) {
+              vb.addBox(-4.75 + gx * 0.5, h + 0.10, -4.75 + gz * 0.5, 0.16, 0.20, 0.16, '#d9bf5b');
+            }
+          }
+        }
+
+        // Flat-topped Acacia / Savannah trees
+        const addAcacia = (ax, az, sc) => {
+          vb.addBox(ax, 0.30 + 0.55 * sc, az, 0.22 * sc, 1.10 * sc, 0.22 * sc, '#6d4c41');
+          vb.addBox(ax, 0.30 + 1.15 * sc, az, 1.85 * sc, 0.26 * sc, 1.55 * sc, '#688f32');
+          vb.addBox(ax + 0.25 * sc, 0.30 + 1.32 * sc, az - 0.15 * sc, 1.25 * sc, 0.18 * sc, 1.10 * sc, '#7ca33c');
+        };
+        addAcacia(-2.5, -2.2, 1.05);
+        addAcacia( 2.6,  1.8, 0.90);
+
+        // Sandstone outcrop & grazing buffalo/bison
+        vb.addBox(2.4, 0.52, -2.5, 1.1, 0.45, 0.8, '#b58d58');
+        vb.addBox(2.6, 0.82, -2.4, 0.65, 0.25, 0.5, '#c99f68');
+        vb.addBox(-1.2, 0.50, 2.2, 0.54, 0.30, 0.34, '#4e342e');
+        vb.addBox(-0.9, 0.56, 2.2, 0.24, 0.26, 0.36, '#3e2723');
+
+        root.add(vb.buildGroup('Plains_Static'));
+        return root;
+      },
+
+      // 04: FREECIV JUNGLE
+      jungle(nb) {
+        const root = new THREE.Group();
+        root.name = 'Tile_04_Jungle';
+        const rng = mulberry32(4040);
+        const vb = new VoxelBuilder();
+        addStandardPlinth(vb, 'swamp');
+
+        for (let gx = 0; gx < 20; gx++) {
+          for (let gz = 0; gz < 20; gz++) {
+            const rawH = rng() > 0.7 ? 0.34 : 0.24;
+            const rawCol = rng() > 0.5 ? '#265c2b' : '#326e34';
+            const { h, col } = blendCellWithNeighbors(gx, gz, rawH, rawCol, nb, rng);
+            vb.addCell(gx, gz, 0, h, col);
+            if (rng() > 0.86) {
+              const fx = -4.75 + gx * 0.5, fz = -4.75 + gz * 0.5;
+              vb.addBox(fx, h + 0.14, fz, 0.32, 0.24, 0.32, '#43a047');
+              if (rng() > 0.6) vb.addBox(fx, h + 0.28, fz, 0.14, 0.10, 0.14, rng() > 0.5 ? '#ff4081' : '#ffeb3b');
+            }
+          }
+        }
+
+        // Giant tropical rainforest kapok & palm trees
+        const jTrees = [
+          [-3.0, -2.8, 1.45, '#1b5e20', '#2e7d32'],
+          [ 0.2, -3.0, 1.55, '#2e7d32', '#388e3c'],
+          [ 3.1, -2.5, 1.35, '#1b5e20', '#43a047'],
+          [-2.8,  0.6, 1.40, '#2e7d32', '#1b5e20'],
+          [ 1.2,  0.4, 1.50, '#388e3c', '#2e7d32'],
+          [-1.5,  3.1, 1.30, '#1b5e20', '#388e3c'],
+          [ 2.9,  2.8, 1.38, '#2e7d32', '#43a047']
+        ];
+        jTrees.forEach(([tx, tz, sc, c1, c2]) => {
+          addVoxelTree(vb, tx, 0.24, tz, sc, c1, c2, '#4e342e');
+          vb.addBox(tx + 0.55, 1.45, tz + 0.45, 0.12, 0.75, 0.12, '#66bb6a');
+        });
+
+        root.add(vb.buildGroup('Jungle_Static'));
+        return root;
+      },
+
+      // 05: FREECIV HILLS
+      hills(nb) {
+        const root = new THREE.Group();
+        root.name = 'Tile_05_Hills';
+        const rng = mulberry32(707);
+        const vb = new VoxelBuilder();
+        addStandardPlinth(vb, 'soil');
+
+        const mounds = [
+          { px: 7.5, pz: 5.5, rad: 7.2, maxH: 3.4 },
+          { px: 14.5, pz: 11.5, rad: 6.4, maxH: 2.5 },
+          { px: 5.5, pz: 13.5, rad: 5.5, maxH: 2.1 }
+        ];
+
+        for (let gx = 0; gx < 20; gx++) {
+          for (let gz = 0; gz < 20; gz++) {
+            let h0 = 0.25;
+            for (const m of mounds) {
+              const d = Math.sqrt((gx - m.px) ** 2 + (gz - m.pz) ** 2);
+              const val = Math.max(0, 1 - d / m.rad);
+              const mh = Math.sin(val * Math.PI * 0.5) * m.maxH;
+              if (mh > h0) h0 = mh;
+            }
+            const qh = Math.max(0.28, Math.round(h0 / 0.28) * 0.28);
+            const pathCenter = 11.5 + Math.sin(gx * 0.35) * 1.8;
+            const isPath = Math.abs(gz - pathCenter) < 0.85 && qh < 1.1;
+
+            let rawCol = '#7cb342';
+            if (isPath) rawCol = '#d5bc8f';
+            else if (qh > 2.2) rawCol = '#9ccc65';
+            else if (qh > 1.2) rawCol = '#8bc34a';
+            else if (rng() > 0.7) rawCol = '#689f38';
+
+            const { h, col } = blendCellWithNeighbors(gx, gz, qh, rawCol, nb, rng);
+            vb.addCell(gx, gz, 0, h, col);
+
+            if (!isPath && rng() > 0.90) {
+              vb.addBox(-4.75 + gx * 0.5, h + 0.16, -4.75 + gz * 0.5, 0.38, 0.32, 0.38, '#4e7c29');
+            }
+          }
+        }
+        root.add(vb.buildGroup('Hills_Static'));
+        return root;
+      },
+
+      // 06: FREECIV MOUNTAINS (Alpine Peaks)
+      mountains(nb) {
+        const root = new THREE.Group();
+        root.name = 'Tile_06_Mountains';
+        const rng = mulberry32(606);
+        const vb = new VoxelBuilder();
+        addStandardPlinth(vb, 'soil');
+
+        const peaks = [
+          { px: 9.5, pz: 5.5, rad: 9.2, maxH: 5.6 },
+          { px: 4.5, pz: 12.2, rad: 6.0, maxH: 3.4 },
+          { px: 14.8, pz: 11.8, rad: 6.2, maxH: 3.6 }
+        ];
+
+        for (let gx = 0; gx < 20; gx++) {
+          for (let gz = 0; gz < 20; gz++) {
+            let h0 = 0.25;
+            for (const p of peaks) {
+              const d = Math.sqrt((gx - p.px) ** 2 + (gz - p.pz) ** 2);
+              const val = Math.max(0, 1 - d / p.rad);
+              const crag = (Math.sin(gx * 1.1) * Math.cos(gz * 1.1)) * 0.18;
+              const ph = Math.pow(val, 1.22) * p.maxH + (val > 0.2 ? crag : 0);
+              if (ph > h0) h0 = ph;
+            }
+            const qh = Math.max(0.28, Math.round(h0 / 0.30) * 0.30);
+            const tarnDist = Math.sqrt((gx - 9.5) ** 2 + (gz - 14.2) ** 2);
+            const isStream = (gx >= 9 && gx <= 10 && gz >= 15);
+
+            if (tarnDist < 2.2 || isStream) {
+              vb.addCell(gx, gz, 0, 0.14, '#3a4b5c');
+              vb.addCell(gx, gz, 0.14, 0.28, '#1ca3ec', { transparent: true, opacity: 0.80, roughness: 0.10, metalness: 0.12 });
+            } else if (qh <= 0.62) {
+              const gCol = rng() > 0.5 ? '#4c8c2b' : (rng() > 0.5 ? '#5ea336' : '#3d7522');
+              const { h, col } = blendCellWithNeighbors(gx, gz, qh, gCol, nb, rng);
+              vb.addCell(gx, gz, 0, h, col);
+              if (rng() > 0.72 && !(gx >= 7 && gx <= 12 && gz >= 13)) {
+                addPineTree(vb, -4.75 + gx * 0.5, h, -4.75 + gz * 0.5, 0.65 + rng() * 0.35, '#1b4d2b', '#276b3b');
+              }
+            } else {
+              const rockPalette = ['#545b63', '#666e78', '#464c54', '#727a84'];
+              const rockCol = rockPalette[(gx + gz * 3) % rockPalette.length];
+              const snowThreshold = 2.35 + Math.sin(gx * 0.8) * 0.25;
+              if (qh >= snowThreshold) {
+                vb.addCell(gx, gz, 0, qh - 0.30, rockCol);
+                vb.addCell(gx, gz, qh - 0.30, qh, '#f7fbff');
+              } else {
+                const { h, col } = blendCellWithNeighbors(gx, gz, qh, rockCol, nb, rng);
+                vb.addCell(gx, gz, 0, h, col);
+                if (h < 1.35 && rng() > 0.86) {
+                  addPineTree(vb, -4.75 + gx * 0.5, h, -4.75 + gz * 0.5, 0.55, '#1f5430', '#dbeaf5');
+                }
+              }
+            }
+          }
+        }
+
+        addPitchedBuilding(vb, -2.1, 0.30, 3.3, 1.1, 0.65, 0.9, '#795548', '#b0bec5', '#4e342e', false);
+        vb.addBox(-1.1, 0.34, 3.6, 0.24, 0.10, 0.24, '#546e7a');
+        vb.addBox(-1.1, 0.42, 3.6, 0.14, 0.14, 0.14, '#ff6d00');
+        root.add(vb.buildGroup('Mountains_Static'));
+        return root;
+      },
+
+      // 07: FREECIV DESERT
+      desert(nb) {
+        const root = new THREE.Group();
+        root.name = 'Tile_07_Desert';
+        const rng = mulberry32(1111);
+        const vb = new VoxelBuilder();
+        addStandardPlinth(vb, 'sand');
+
+        for (let gx = 0; gx < 20; gx++) {
+          for (let gz = 0; gz < 20; gz++) {
+            const dox = gx - 11.5, doz = gz - 14.5;
+            const oasisDist = Math.sqrt(dox * dox + doz * doz);
+            const dMesa1 = Math.sqrt((gx - 5.5) ** 2 + (gz - 4.5) ** 2);
+            const dMesa2 = Math.sqrt((gx - 15.5) ** 2 + (gz - 7.5) ** 2);
+
+            if (oasisDist < 2.6) {
+              vb.addCell(gx, gz, 0, 0.08, '#9ccc65');
+              vb.addCell(gx, gz, 0.08, 0.22, '#26c6da', { transparent: true, opacity: 0.78, roughness: 0.1 });
+            } else if (oasisDist < 3.6) {
+              vb.addCell(gx, gz, 0, 0.26, rng() > 0.35 ? '#66bb6a' : '#edd5a7');
+            } else if (dMesa1 < 3.4) {
+              const mh = dMesa1 < 1.8 ? 2.45 : (dMesa1 < 2.6 ? 1.55 : 0.85);
+              vb.addCell(gx, gz, 0, mh, dMesa1 < 2.2 ? '#c87d4b' : '#b86c3d');
+            } else if (dMesa2 < 2.8) {
+              const mh = dMesa2 < 1.4 ? 1.85 : 0.95;
+              vb.addCell(gx, gz, 0, mh, '#c47442');
+            } else {
+              const dune = Math.sin(gx * 0.35 + gz * 0.2) * 0.28 + 0.42;
+              const qh = Math.max(0.24, Math.round(dune / 0.18) * 0.18);
+              const { h, col } = blendCellWithNeighbors(gx, gz, qh, rng() > 0.5 ? '#edd5a7' : '#e2c38d', nb, rng);
+              vb.addCell(gx, gz, 0, h, col);
+            }
+          }
+        }
+        const addPalm = (px, pz, h) => {
+          vb.addBox(px, 0.26 + h * 0.5, pz, 0.20, h, 0.20, '#8d6e63');
+          const topY = 0.26 + h;
+          vb.addBox(px + 0.4, topY, pz, 0.75, 0.14, 0.26, '#43a047');
+          vb.addBox(px - 0.4, topY, pz, 0.75, 0.14, 0.26, '#43a047');
+          vb.addBox(px, topY, pz + 0.4, 0.26, 0.14, 0.75, '#66bb6a');
+          vb.addBox(px, topY, pz - 0.4, 0.26, 0.14, 0.75, '#66bb6a');
+        };
+        addPalm( 2.3, 2.2, 1.35);
+        addPalm(-0.3, 3.0, 1.10);
+        vb.addBox(-3.2, 0.65, 2.1, 0.18, 0.55, 0.18, '#558b2f');
+        vb.addBox(-3.4, 0.72, 2.1, 0.22, 0.14, 0.14, '#558b2f');
+        root.add(vb.buildGroup('Desert_Static'));
+        return root;
+      },
+
+      // 08: FREECIV SWAMP
+      swamp(nb) {
+        const root = new THREE.Group();
+        root.name = 'Tile_08_Swamp';
+        const rng = mulberry32(1414);
+        const vbSolid = new VoxelBuilder();
+        const vbWater = new VoxelBuilder();
+        addStandardPlinth(vbSolid, 'swamp');
+
+        for (let gx = 0; gx < 20; gx++) {
+          for (let gz = 0; gz < 20; gz++) {
+            const n = Math.sin(gx * 0.42) * Math.cos(gz * 0.38) + Math.sin((gx + gz) * 0.25) * 0.45;
+            const isIsland = n > 0.15 || (gx < 4 && gz < 5);
+            if (isIsland) {
+              const rawH = n > 0.65 ? 0.44 : 0.30;
+              const rawCol = rng() > 0.4 ? '#4a5d2e' : (rng() > 0.5 ? '#5c6b32' : '#4e4431');
+              const { h, col } = blendCellWithNeighbors(gx, gz, rawH, rawCol, nb, rng);
+              vbSolid.addCell(gx, gz, 0, h, col);
+              if (rng() > 0.84) {
+                const fx = -4.75 + gx * 0.5, fz = -4.75 + gz * 0.5;
+                vbSolid.addBox(fx, h + 0.16, fz, 0.14, 0.32, 0.14, '#689f38');
+                vbSolid.addBox(fx, h + 0.32, fz, 0.12, 0.14, 0.12, '#4e342e');
+              }
+            } else {
+              vbSolid.addCell(gx, gz, -0.2, 0.04, '#2a3324');
+              vbWater.addCell(gx, gz, 0.04, 0.22, rng() > 0.5 ? '#3e6347' : '#355740', { transparent: true, opacity: 0.80, roughness: 0.18, metalness: 0.05 });
+              if (rng() > 0.86) {
+                const lx = -4.75 + gx * 0.5, lz = -4.75 + gz * 0.5;
+                vbSolid.addBox(lx, 0.23, lz, 0.34, 0.04, 0.34, '#43a047');
+                if (rng() > 0.55) vbSolid.addBox(lx, 0.28, lz, 0.14, 0.10, 0.14, '#f48fb1');
+              }
+            }
+          }
+        }
+        const addCypress = (cx, cz, sc) => {
+          vbSolid.addBox(cx, 0.55 * sc, cz, 0.55 * sc, 0.50 * sc, 0.55 * sc, '#3e2723');
+          vbSolid.addBox(cx, 1.35 * sc, cz, 0.34 * sc, 1.40 * sc, 0.34 * sc, '#4e342e');
+          const cy = 2.0 * sc;
+          vbSolid.addBox(cx, cy, cz, 1.8 * sc, 0.45 * sc, 1.8 * sc, '#33691e');
+          vbSolid.addBox(cx, cy + 0.38 * sc, cz, 1.3 * sc, 0.38 * sc, 1.3 * sc, '#558b2f');
+          vbSolid.addBox(cx - 0.72 * sc, cy - 0.38 * sc, cz + 0.45 * sc, 0.12, 0.55 * sc, 0.12, '#7cb342');
+          vbSolid.addBox(cx + 0.68 * sc, cy - 0.42 * sc, cz - 0.35 * sc, 0.12, 0.62 * sc, 0.12, '#689f38');
+        };
+        addCypress(-3.1, -2.8, 1.15);
+        addCypress( 2.8, -2.6, 1.05);
+        addCypress(-2.4,  2.7, 0.95);
+        addCypress( 3.2,  2.5, 1.00);
+        // Natural rotting mossy log & cattail reeds (no hut)
+        vbSolid.addBox(0.7, 0.32, 0.4, 1.45, 0.24, 0.28, '#4e342e');
+        vbSolid.addBox(0.8, 0.45, 0.4, 0.55, 0.08, 0.22, '#689f38');
+        vbSolid.addBox(-0.6, 0.42, -0.5, 0.12, 0.36, 0.12, '#689f38');
+        vbSolid.addBox(-0.6, 0.60, -0.5, 0.12, 0.14, 0.12, '#4e342e');
+
+        root.add(vbSolid.buildGroup('Swamp_Solid'));
+        const wGroup = vbWater.buildGroup('Swamp_Water');
+        root.add(wGroup);
+        root.userData.animWater = wGroup;
+        return root;
+      },
+
+      // 09: FREECIV TUNDRA
+      tundra(nb) {
+        const root = new THREE.Group();
+        root.name = 'Tile_09_Tundra';
+        const rng = mulberry32(1616);
+        const vbSolid = new VoxelBuilder();
+        const vbWater = new VoxelBuilder();
+        addStandardPlinth(vbSolid, 'soil');
+
+        for (let gx = 0; gx < 20; gx++) {
+          for (let gz = 0; gz < 20; gz++) {
+            const pondDist = Math.sqrt((gx - 13.5) ** 2 + (gz - 13.0) ** 2);
+            const hillVal = Math.max(0, 1 - Math.sqrt((gx - 5.5) ** 2 + (gz - 5.5) ** 2) / 7.5);
+            const rawH = Math.max(0.26, Math.round((0.30 + hillVal * 1.65) / 0.26) * 0.26);
+
+            if (pondDist < 2.6) {
+              vbSolid.addCell(gx, gz, 0, 0.10, '#37474f');
+              vbWater.addCell(gx, gz, 0.10, 0.24, '#4fc3f7', { transparent: true, opacity: 0.78, roughness: 0.12 });
+            } else {
+              const r = rng();
+              let rawCol = '#7a8a4b';
+              if (rawH > 1.25 || r > 0.72) rawCol = '#eef4f8';
+              else if (r > 0.45) rawCol = '#a64d32';
+              else if (r > 0.30) rawCol = '#8c7a53';
+              const { h, col } = blendCellWithNeighbors(gx, gz, rawH, rawCol, nb, rng);
+              vbSolid.addCell(gx, gz, 0, h, col);
+              if (r < 0.08 && h < 1.2) {
+                vbSolid.addBox(-4.75 + gx * 0.5, h + 0.14, -4.75 + gz * 0.5, 0.32, 0.24, 0.32, rng() > 0.5 ? '#b74128' : '#5f6f36');
+              }
+            }
+          }
+        }
+        vbSolid.addBox(-2.2, 1.65, -2.2, 0.52, 0.24, 0.42, '#5c646d');
+        vbSolid.addBox(-2.2, 1.92, -2.2, 0.34, 0.30, 0.30, '#6e7680');
+        vbSolid.addBox(-2.2, 2.15, -2.2, 0.56, 0.16, 0.22, '#7a828c');
+        vbSolid.addBox(-2.2, 2.34, -2.2, 0.24, 0.22, 0.22, '#606870');
+        vbSolid.addBox(-1.6, 0.48, 2.5, 1.2, 0.45, 1.1, '#d97706');
+        vbSolid.addBox(-1.6, 0.80, 2.5, 0.75, 0.25, 1.1, '#f59e0b');
+        root.add(vbSolid.buildGroup('Tundra_Solid'));
+        root.add(vbWater.buildGroup('Tundra_Water'));
+        return root;
+      },
+
+      // 10: FREECIV GLACIER (Ice Floe)
+      ice(nb) {
+        const root = new THREE.Group();
+        root.name = 'Tile_10_Glacier';
+        const rng = mulberry32(1515);
+        const vbSolid = new VoxelBuilder();
+        const vbIce = new VoxelBuilder();
+        addStandardPlinth(vbSolid, 'ice');
+
+        for (let gx = 0; gx < 20; gx++) {
+          for (let gz = 0; gz < 20; gz++) {
+            const crevasse = Math.abs(gx - (10 + Math.sin(gz * 0.35) * 2.5)) < 1.6;
+            if (crevasse) {
+              vbSolid.addCell(gx, gz, -0.2, 0.06, '#154360');
+              vbIce.addCell(gx, gz, 0.06, 0.24, '#0288d1', { transparent: true, opacity: 0.78, roughness: 0.10, metalness: 0.15 });
+            } else {
+              const d1 = Math.sqrt((gx - 4.5) ** 2 + (gz - 5.0) ** 2);
+              const d2 = Math.sqrt((gx - 15.0) ** 2 + (gz - 6.5) ** 2);
+              const hBase = Math.max(0.28, 0.42 + Math.sin(gx * 0.4) * Math.cos(gz * 0.4) * 0.14);
+              const rawCol = rng() > 0.35 ? '#eef6fc' : '#d8ecf8';
+              const { h, col } = blendCellWithNeighbors(gx, gz, hBase, rawCol, nb, rng);
+              vbSolid.addCell(gx, gz, 0, h, col);
+
+              if (d1 < 3.4) {
+                const ih = Math.round((1 - d1 / 3.4) * 5) * 0.45 + 0.5;
+                vbIce.addCell(gx, gz, h, h + ih, d1 < 1.5 ? '#81d4fa' : '#29b6f6', { transparent: true, opacity: 0.80, roughness: 0.12, metalness: 0.12 });
+              } else if (d2 < 2.8) {
+                const ih = Math.round((1 - d2 / 2.8) * 4) * 0.42 + 0.4;
+                vbIce.addCell(gx, gz, h, h + ih, d2 < 1.2 ? '#b3e5fc' : '#29b6f6', { transparent: true, opacity: 0.80, roughness: 0.12, metalness: 0.12 });
+              }
+            }
+          }
+        }
+        vbIce.addBox(-0.8, 0.85, 2.2, 0.55, 1.15, 0.65, '#4fc3f7', { transparent: true, opacity: 0.82, roughness: 0.12 });
+        vbIce.addBox( 1.2, 0.85, 2.2, 0.55, 1.15, 0.65, '#4fc3f7', { transparent: true, opacity: 0.82, roughness: 0.12 });
+        vbIce.addBox( 0.2, 1.48, 2.2, 2.55, 0.42, 0.65, '#b3e5fc', { transparent: true, opacity: 0.84, roughness: 0.10 });
+        const addPenguin = (px, py, pz) => {
+          vbSolid.addBox(px, py + 0.18, pz, 0.22, 0.32, 0.20, '#1e293b');
+          vbSolid.addBox(px, py + 0.16, pz + 0.08, 0.14, 0.22, 0.08, '#ffffff');
+          vbSolid.addBox(px, py + 0.28, pz + 0.13, 0.08, 0.06, 0.08, '#ff9800');
+        };
+        addPenguin( 2.6, 0.42, 2.5);
+        addPenguin( 3.2, 0.42, 3.0);
+        addPenguin(-2.9, 0.42, 2.9);
+
+        root.add(vbSolid.buildGroup('Ice_Solid'));
+        const iceGroup = vbIce.buildGroup('Ice_Glacier');
+        root.add(iceGroup);
+        root.userData.animWater = iceGroup;
+        return root;
+      },
+
+      // 11: FREECIV COAST (Shore ONLY on sides adjacent to land, no dock, grass close to water)
+      coast(nb) {
+        const root = new THREE.Group();
+        root.name = 'Tile_11_Coast';
+        const rng = mulberry32(404);
+        const vbSolid = new VoxelBuilder();
+        const vbWater = new VoxelBuilder();
+
+        const useMatch = matchStyle !== 'none';
+        const landN = useMatch ? (nb ? isLandId(nb.n) : true) : true;
+        const landS = useMatch ? (nb ? isLandId(nb.s) : false) : false;
+        const landW = useMatch ? (nb ? isLandId(nb.w) : true) : true;
+        const landE = useMatch ? (nb ? isLandId(nb.e) : false) : false;
+        const hasAnyLand = landN || landS || landW || landE;
+
+        addStandardPlinth(vbSolid, hasAnyLand ? 'sand' : 'ocean');
+
+        for (let gx = 0; gx < 20; gx++) {
+          for (let gz = 0; gz < 20; gz++) {
+            // Compute proximity [0..1] to any land-adjacent edge
+            let landInfluence = 0;
+            const wave = Math.sin(gx * 0.35 + gz * 0.30) * 0.035;
+            if (landN) landInfluence = Math.max(landInfluence, Math.max(0, 1 - gz / 9.5));
+            if (landS) landInfluence = Math.max(landInfluence, Math.max(0, 1 - (19 - gz) / 9.5));
+            if (landW) landInfluence = Math.max(landInfluence, Math.max(0, 1 - gx / 9.5));
+            if (landE) landInfluence = Math.max(landInfluence, Math.max(0, 1 - (19 - gx) / 9.5));
+
+            const shoreScore = landInfluence + wave;
+
+            if (hasAnyLand && shoreScore > 0.34) {
+              // Grassy shore coming close to the water, with a narrow sandy strip at the edge
+              if (shoreScore > 0.52) {
+                const rawH = shoreScore > 0.78 ? 0.50 : 0.36;
+                const rawCol = rng() > 0.5 ? '#689f38' : (rng() > 0.3 ? '#7cb342' : '#558b2f');
+                const { h, col } = blendCellWithNeighbors(gx, gz, rawH, rawCol, nb, rng);
+                vbSolid.addCell(gx, gz, 0, h, col);
+
+                if (rng() > 0.87) {
+                  vbSolid.addBox(-4.75 + gx * 0.5, h + 0.13, -4.75 + gz * 0.5, 0.30, 0.24, 0.30, '#4e7c29');
+                }
+              } else {
+                const h = shoreScore > 0.43 ? 0.28 : 0.20;
+                const sandCol = rng() > 0.5 ? '#f2e0b6' : '#e6cf9e';
+                vbSolid.addCell(gx, gz, 0, h, sandCol);
+              }
+            } else {
+              // Submerged seabed + translucent turquoise coastal water
+              const depth = hasAnyLand ? Math.min(0.9, Math.max(0.12, (0.40 - shoreScore) * 2.0)) : 0.75;
+              const bedH = Math.max(-0.55, 0.12 - depth * 0.7);
+              const bedCol = depth < 0.38 ? '#c2b086' : '#6f8e82';
+              vbSolid.addCell(gx, gz, -0.5, bedH, bedCol);
+
+              const wCol = depth < 0.32 ? '#64e5ee' : (depth < 0.58 ? '#26c6da' : '#0097a7');
+              vbWater.addCell(gx, gz, bedH, 0.16, wCol, { transparent: true, opacity: 0.74, roughness: 0.12, metalness: 0.1 });
+
+              if (hasAnyLand && shoreScore > 0.26 && rng() > 0.45) {
+                vbSolid.addCell(gx, gz, 0.15, 0.19, '#e0f7fa');
+              }
+            }
+          }
+        }
+
+        // Colorful underwater coral reef clusters (no dock!)
+        const coralColors = ['#ff6b6b', '#ff9f43', '#f368e0', '#feca57', '#48dbfb', '#a29bfe'];
+        for (let i = 0; i < 16; i++) {
+          const cx = -4.0 + rng() * 8.0;
+          const cz = -4.0 + rng() * 8.0;
+          const gx = Math.min(19, Math.max(0, Math.floor((cx + 5) * 2)));
+          const gz = Math.min(19, Math.max(0, Math.floor((cz + 5) * 2)));
+          let li = 0;
+          if (landN) li = Math.max(li, Math.max(0, 1 - gz / 9.5));
+          if (landS) li = Math.max(li, Math.max(0, 1 - (19 - gz) / 9.5));
+          if (landW) li = Math.max(li, Math.max(0, 1 - gx / 9.5));
+          if (landE) li = Math.max(li, Math.max(0, 1 - (19 - gx) / 9.5));
+          if (!hasAnyLand || li < 0.32) {
+            const cCol = coralColors[i % coralColors.length];
+            const ch = 0.16 + rng() * 0.16;
+            vbSolid.addBox(cx, -0.22 + ch * 0.5, cz, 0.28, ch, 0.28, cCol);
+          }
+        }
+        vbSolid.addBox(1.8, -0.18, 1.4, 0.65, 0.32, 0.55, '#455a64');
+        vbSolid.addBox(-0.8, -0.15, 2.6, 0.50, 0.26, 0.45, '#546e7a');
+
+        root.add(vbSolid.buildGroup('Coast_Solid'));
+        const waterGroup = vbWater.buildGroup('Coast_Water');
+        root.add(waterGroup);
+        root.userData.animWater = waterGroup;
+        return root;
+      },
+
+      // 12: FREECIV LAKE (Dynamic shoreline ONLY on sides adjacent to land, matching Coast)
+      lake(nb) {
+        const root = new THREE.Group();
+        root.name = 'Tile_12_Lake';
+        const rng = mulberry32(1200);
+        const vbSolid = new VoxelBuilder();
+        const vbWater = new VoxelBuilder();
+
+        const useMatch = matchStyle !== 'none';
+        const landN = useMatch ? (nb ? isLandId(nb.n) : true) : true;
+        const landS = useMatch ? (nb ? isLandId(nb.s) : true) : true;
+        const landW = useMatch ? (nb ? isLandId(nb.w) : true) : true;
+        const landE = useMatch ? (nb ? isLandId(nb.e) : true) : true;
+        const hasAnyLand = landN || landS || landW || landE;
+
+        addStandardPlinth(vbSolid, 'soil');
+
+        for (let gx = 0; gx < 20; gx++) {
+          for (let gz = 0; gz < 20; gz++) {
+            let landInfluence = 0;
+            const wave = Math.sin(gx * 0.55 + gz * 0.45) * 0.06;
+            if (landN) landInfluence = Math.max(landInfluence, Math.max(0, 1 - gz / 7.5));
+            if (landS) landInfluence = Math.max(landInfluence, Math.max(0, 1 - (19 - gz) / 7.5));
+            if (landW) landInfluence = Math.max(landInfluence, Math.max(0, 1 - gx / 7.5));
+            if (landE) landInfluence = Math.max(landInfluence, Math.max(0, 1 - (19 - gx) / 7.5));
+
+            const shoreScore = landInfluence + wave;
+
+            if (hasAnyLand && shoreScore > 0.36) {
+              const rawH = shoreScore > 0.65 ? 0.42 : 0.28;
+              const rawCol = shoreScore > 0.46 ? (rng() > 0.5 ? '#558b2f' : '#689f38') : '#b8a882';
+              const { h, col } = blendCellWithNeighbors(gx, gz, rawH, rawCol, nb, rng, 'lake');
+              vbSolid.addCell(gx, gz, 0, h, col);
+              if (shoreScore < 0.56 && rng() > 0.78) {
+                vbSolid.addBox(-4.75 + gx * 0.5, h + 0.16, -4.75 + gz * 0.5, 0.12, 0.32, 0.12, '#7cb342');
+              }
+            } else {
+              const depth = hasAnyLand ? Math.min(0.85, Math.max(0.15, (0.42 - shoreScore) * 1.8)) : 0.65;
+              const bedH = Math.max(-0.45, 0.08 - depth * 0.45);
+              vbSolid.addCell(gx, gz, -0.45, bedH, '#4f6d6a');
+              vbWater.addCell(gx, gz, bedH, 0.16, depth < 0.38 ? '#29b6f6' : '#0288d1', { transparent: true, opacity: 0.76, roughness: 0.10 });
+              if (hasAnyLand && shoreScore > 0.22 && rng() > 0.85) {
+                vbSolid.addBox(-4.75 + gx * 0.5, 0.17, -4.75 + gz * 0.5, 0.32, 0.04, 0.32, '#43a047');
+              }
+            }
+          }
+        }
+        if (landN && landW) vbSolid.addBox(-3.5, 0.48, -3.5, 0.55, 0.28, 0.48, '#7f8c8d');
+        root.add(vbSolid.buildGroup('Lake_Solid'));
+        const wGroup = vbWater.buildGroup('Lake_Water');
+        root.add(wGroup);
+        root.userData.animWater = wGroup;
+        return root;
+      },
+
+      // 13: FREECIV DEEP OCEAN (Water level matched to y = 0.16 sea level)
+      ocean(nb) {
+        const root = new THREE.Group();
+        root.name = 'Tile_13_Ocean';
+        const rng = mulberry32(505);
+        const vbBed = new VoxelBuilder();
+        const vbWater = new VoxelBuilder();
+        addStandardPlinth(vbBed, 'ocean');
+
+        // Submerged seabed & seamount well below y = 0.16 water surface
+        for (let gx = 0; gx < 20; gx++) {
+          for (let gz = 0; gz < 20; gz++) {
+            const dx = (gx - 9.5) / 9.5, dz = (gz - 8.5) / 9.5;
+            const ridge = Math.max(0, 1.0 - Math.sqrt(dx * dx * 1.1 + dz * dz * 1.2));
+            const bedTop = Math.min(0.04, -0.48 + ridge * 0.50);
+            const col = bedTop > -0.15 ? '#265c82' : (bedTop > -0.35 ? '#1b4464' : '#122d46');
+            vbBed.addCell(gx, gz, -0.65, bedTop, col);
+            if (rng() > 0.90) {
+              vbBed.addCell(gx, gz, bedTop, Math.min(0.11, bedTop + 0.14), rng() > 0.5 ? '#1b4d3e' : '#3d2c6d');
+            }
+          }
+        }
+        // Water surface at y = 0.16 (exact match with Coast & Lake)
+        vbWater.addBox(0, -0.02, 0, 10, 0.36, 10, '#1565c0', { transparent: true, opacity: 0.74, roughness: 0.12, metalness: 0.08 });
+        [[-2.6, -2.2, 1.2], [1.8, -1.5, 1.5], [-1.1, 1.9, 1.4], [2.4, 2.7, 1.1]].forEach(([wx, wz, wl]) => {
+          vbBed.addBox(wx, 0.17, wz, wl, 0.04, 0.16, '#e1f5fe');
+        });
+        root.add(vbBed.buildGroup('Ocean_Seabed'));
+        const wGroup = vbWater.buildGroup('Ocean_Water');
+        root.add(wGroup);
+        root.userData.animWater = wGroup;
+        return root;
+      },
+
+      // 14: METROPOLIS
+      city(nb) {
+        const root = new THREE.Group();
+        root.name = 'Tile_14_City';
+        const rng = mulberry32(303);
+        const vb = new VoxelBuilder();
+        addStandardPlinth(vb, 'soil');
+
+        for (let gx = 0; gx < 20; gx++) {
+          for (let gz = 0; gz < 20; gz++) {
+            const { h, col } = blendCellWithNeighbors(gx, gz, 0.24, '#b5bac0', nb, rng);
+            vb.addCell(gx, gz, 0, h, col);
+          }
+        }
+        vb.addBox(0, 0.245, 0.5, 10, 0.03, 1.35, '#3b4149');
+        vb.addBox(0.5, 0.245, 0, 1.35, 0.03, 10, '#3b4149');
+        for (let x = -4.2; x <= 4.2; x += 0.9) if (Math.abs(x - 0.5) > 0.9) vb.addBox(x, 0.265, 0.5, 0.42, 0.015, 0.07, '#eceff1');
+        for (let z = -4.2; z <= 4.2; z += 0.9) if (Math.abs(z - 0.5) > 0.9) vb.addBox(0.5, 0.265, z, 0.07, 0.015, 0.42, '#eceff1');
+
+        const addTower = (cx, cz, w, d, h, wallCol, winCol, trimCol, spire = false) => {
+          vb.addBox(cx, 0.24 + h * 0.5, cz, w, h, d, wallCol);
+          vb.addBox(cx, 0.24 + h + 0.06, cz, w + 0.1, 0.12, d + 0.1, trimCol);
+          vb.addBox(cx, 0.24 + h + 0.24, cz, w * 0.55, 0.28, d * 0.55, trimCol);
+          if (spire) {
+            vb.addBox(cx, 0.24 + h + 0.60, cz, 0.24, 0.5, 0.24, trimCol);
+            vb.addBox(cx, 0.24 + h + 1.15, cz, 0.07, 0.65, 0.07, '#cfd8dc', { metalness: 0.4, roughness: 0.3 });
+          }
+          const floors = Math.floor(h / 0.42);
+          for (let f = 0; f < floors; f++) {
+            const wy = 0.52 + f * 0.42;
+            vb.addBox(cx, wy, cz, w + 0.03, 0.18, d * 0.76, winCol, { roughness: 0.25, metalness: 0.35 });
+            vb.addBox(cx, wy, cz, w * 0.76, 0.18, d + 0.03, winCol, { roughness: 0.25, metalness: 0.35 });
+          }
+        };
+        addTower(-3.4, -3.3, 1.5, 1.5, 2.8, '#9e5a47', '#cfd8dc', '#7d4435', false);
+        addTower(-1.4, -3.4, 1.6, 1.5, 3.6, '#d6c3a5', '#546e7a', '#b39e7d', false);
+        addTower( 2.2, -3.3, 1.7, 1.6, 4.7, '#78909c', '#b3e5fc', '#546e7a', true);
+        addTower( 3.9, -2.9, 1.3, 1.4, 3.1, '#bcaaa4', '#455a64', '#8d6e63', false);
+        addTower(-3.5, -1.3, 1.4, 1.5, 2.2, '#b86b52', '#e0f7fa', '#8a4b38', false);
+        addTower(-1.4, -1.4, 1.4, 1.4, 2.5, '#607d8b', '#b2ebf2', '#455a64', false);
+        addTower( 2.4, -1.2, 1.5, 1.4, 3.3, '#c5b49a', '#455a64', '#9e8c72', false);
+        addTower(-3.4,  2.4, 1.5, 1.4, 1.9, '#a95c48', '#eceff1', '#7d3f30', false);
+        addTower(-1.4,  2.4, 1.4, 1.4, 1.6, '#d7ccc8', '#455a64', '#a1887f', false);
+
+        vb.addBox(2.9, 0.25, 2.9, 3.4, 0.06, 3.4, '#66bb6a');
+        addVoxelTree(vb, 1.9, 0.28, 1.9, 0.55, '#43a047', '#2e7d32');
+        addVoxelTree(vb, 3.9, 0.28, 3.9, 0.60, '#558b2f', '#33691e');
+        root.add(vb.buildGroup('City_Static'));
+        return root;
+      },
+
+      // 15: ANCIENT CLASSICAL CITY
+      ancient(nb) {
+        const root = new THREE.Group();
+        root.name = 'Tile_15_Ancient';
+        const rng = mulberry32(1212);
+        const vb = new VoxelBuilder();
+        addStandardPlinth(vb, 'sand');
+
+        for (let gx = 0; gx < 20; gx++) {
+          for (let gz = 0; gz < 20; gz++) {
+            const isRoad = (gx >= 9 && gx <= 10) || (gz >= 9 && gz <= 10);
+            const rawCol = isRoad ? '#c8b084' : ((gx + gz) % 2 === 0 ? '#e6d3ab' : '#dcc698');
+            const { h, col } = blendCellWithNeighbors(gx, gz, 0.24, rawCol, nb, rng);
+            vb.addCell(gx, gz, 0, h, col);
+          }
+        }
+        vb.addBox(-2.4, 0.40, -2.5, 3.6, 0.32, 3.0, '#d8ccb8');
+        vb.addBox(-2.4, 0.64, -2.5, 3.2, 0.16, 2.6, '#ebe3d5');
+        vb.addBox(-2.4, 1.32, -2.5, 1.9, 1.20, 1.5, '#e8dfd0');
+        vb.addBox(-2.4, 0.92, -1.5, 0.32, 0.44, 0.32, '#f9a825', { metalness: 0.45, roughness: 0.3 });
+        for (let cx = -3.8; cx <= -1.0; cx += 0.70) {
+          vb.addBox(cx, 1.32, -3.6, 0.22, 1.20, 0.22, '#f5f0e6');
+          vb.addBox(cx, 1.32, -1.4, 0.22, 1.20, 0.22, '#f5f0e6');
+        }
+        vb.addBox(-2.4, 2.02, -2.5, 3.4, 0.20, 2.8, '#c04832');
+        vb.addBox(-2.4, 2.22, -2.5, 3.4, 0.20, 2.0, '#b33f2b');
+        vb.addBox(-2.4, 2.42, -2.5, 3.4, 0.20, 1.1, '#a63624');
+
+        for (let r = 0; r < 4; r++) {
+          const rad = 2.1 - r * 0.38, h = 0.36 + (3 - r) * 0.34;
+          for (let a = 0; a < 16; a++) {
+            const ang = (a / 16) * Math.PI * 2;
+            if (ang > 0.5 && ang < 1.6) continue;
+            vb.addBox(2.4 + Math.cos(ang) * rad, 0.24 + h * 0.5, -2.4 + Math.sin(ang) * rad, 0.48, h, 0.48, r % 2 === 0 ? '#d8c39e' : '#c2aa82');
+          }
+        }
+        vb.addBox(-2.5, 0.28, 2.4, 2.4, 0.12, 2.4, '#d8ccb8');
+        vb.addBox(-2.5, 0.31, 2.4, 1.9, 0.10, 1.9, '#1ca3ec', { transparent: true, opacity: 0.78, roughness: 0.1 });
+        vb.addBox(-2.5, 1.25, 2.4, 0.38, 1.85, 0.38, '#e0d2b8');
+        vb.addBox(-2.5, 2.28, 2.4, 0.22, 0.24, 0.22, '#fbc02d', { metalness: 0.4, roughness: 0.3 });
+
+        [['#c62828', 1.6, 1.6], ['#1565c0', 3.2, 1.6], ['#f9a825', 1.6, 3.2], ['#2e7d32', 3.2, 3.2]].forEach(([col, sx, sz]) => {
+          vb.addBox(sx, 0.44, sz, 0.95, 0.40, 0.75, '#b89b72');
+          vb.addBox(sx, 0.88, sz, 1.05, 0.12, 0.85, col);
+        });
+        root.add(vb.buildGroup('Ancient_Static'));
+        return root;
+      },
+
+      // 16: MEDIEVAL TOWN (Open town without walls — grand keep, guildhall, Tudor homes & market)
+      medieval(nb) {
+        const root = new THREE.Group();
+        root.name = 'Tile_16_Medieval';
+        const rng = mulberry32(1313);
+        const vb = new VoxelBuilder();
+        addStandardPlinth(vb, 'soil');
+
+        // Cobblestone town center & winding avenues surrounded by lush green outskirts
+        for (let gx = 0; gx < 20; gx++) {
+          for (let gz = 0; gz < 20; gz++) {
+            const dx = Math.abs(gx - 9.5), dz = Math.abs(gz - 9.5);
+            const isSquare = (dx < 3.5 && dz < 3.5);
+            const isRoad = (gx >= 9 && gx <= 10) || (gz >= 9 && gz <= 10);
+            const isInner = (dx < 6.8 && dz < 6.8);
+            let rawCol;
+            if (isSquare || isRoad) {
+              rawCol = (gx + gz) % 2 === 0 ? '#858a90' : '#73787e';
+            } else if (isInner) {
+              rawCol = (gx + gz) % 2 === 0 ? '#787e85' : '#6b7076';
+            } else {
+              rawCol = rng() > 0.5 ? '#5c9134' : '#6da63e';
+            }
+            const { h, col } = blendCellWithNeighbors(gx, gz, 0.24, rawCol, nb, rng, 'medieval');
+            vb.addCell(gx, gz, 0, h, col);
+          }
+        }
+
+        // Grand Medieval Stone Keep (Back-Center) with twin turrets, central tower & banner
+        vb.addBox(0, 1.50, -2.7, 2.7, 2.5, 2.2, '#8b9199');
+        vb.addBox(0, 2.88, -2.7, 2.9, 0.28, 2.4, '#6e747c');
+        // Central high watchtower
+        vb.addBox(0, 3.45, -2.7, 1.25, 0.95, 1.25, '#7e848c');
+        vb.addBox(0, 4.10, -2.7, 1.40, 0.30, 1.40, '#37474f');
+        vb.addBox(0, 4.42, -2.7, 0.85, 0.35, 0.85, '#455a64');
+        // Flanking turret spires
+        [[-1.25, -3.55], [1.25, -3.55], [-1.25, -1.85], [1.25, -1.85]].forEach(([tx, tz]) => {
+          vb.addBox(tx, 1.80, tz, 0.65, 3.1, 0.65, '#767c84');
+          vb.addBox(tx, 3.55, tz, 0.78, 0.40, 0.78, '#b73a32');
+          vb.addBox(tx, 3.85, tz, 0.42, 0.28, 0.42, '#992d26');
+        });
+        // Royal crimson & gold banner + arched wooden keep door
+        vb.addBox(0, 4.95, -2.7, 0.08, 0.85, 0.08, '#4e342e');
+        vb.addBox(0.30, 5.18, -2.7, 0.52, 0.32, 0.06, '#c62828');
+        vb.addBox(0.30, 5.18, -2.7, 0.16, 0.14, 0.08, '#fbc02d');
+        vb.addBox(0, 0.68, -1.58, 0.58, 0.85, 0.10, '#4e342e');
+
+        // Medieval Guildhall / Chapel with Bell Spire (Back-Left)
+        addPitchedBuilding(vb, -3.0, 0.24, -2.4, 1.8, 1.35, 1.6, '#d8d0c5', '#37474f', '#5d4037', false);
+        vb.addBox(-3.0, 2.35, -2.4, 0.55, 1.1, 0.55, '#8b9199');
+        vb.addBox(-3.0, 3.10, -2.4, 0.68, 0.45, 0.68, '#263238');
+        vb.addBox(-3.0, 3.45, -2.4, 0.30, 0.32, 0.30, '#37474f');
+
+        // Half-timbered Tudor Townhouses & Tavern (Varied heights & roof colors)
+        addPitchedBuilding(vb,  3.1, 0.24, -2.2, 1.6, 1.25, 1.5, '#efe9de', '#a94438', '#4e342e', true);
+        addPitchedBuilding(vb, -3.1, 0.24,  1.2, 1.7, 1.20, 1.5, '#e8dfd1', '#b86b35', '#3e2723', true);
+        addPitchedBuilding(vb, -2.8, 0.24,  3.2, 1.5, 1.00, 1.3, '#f3ede2', '#455a64', '#4e342e', false);
+        addPitchedBuilding(vb,  3.1, 0.24,  1.1, 1.7, 1.25, 1.5, '#efe9de', '#455a64', '#4e342e', true);
+        addPitchedBuilding(vb,  2.8, 0.24,  3.2, 1.6, 1.05, 1.3, '#e8dfd1', '#a94438', '#3e2723', false);
+
+        // Chimneys on Tudor houses
+        vb.addBox(-3.4, 1.95, 1.2, 0.24, 0.55, 0.24, '#7f8c8d');
+        vb.addBox( 3.4, 2.00, 1.1, 0.24, 0.55, 0.24, '#7f8c8d');
+
+        // Central Market Square: Stone Well & Colorful Market Stalls
+        vb.addBox(0, 0.44, 0.4, 0.68, 0.40, 0.68, '#8c9298');
+        vb.addBox(0, 0.94, 0.4, 0.78, 0.18, 0.78, '#795548');
+        vb.addBox(-0.26, 0.72, 0.4, 0.08, 0.40, 0.08, '#4e342e');
+        vb.addBox( 0.26, 0.72, 0.4, 0.08, 0.40, 0.08, '#4e342e');
+
+        [['#c62828', -1.2, 1.6], ['#1565c0', 1.2, 1.6], ['#f9a825', -1.2, 2.9], ['#2e7d32', 1.2, 2.9]].forEach(([col, sx, sz]) => {
+          vb.addBox(sx, 0.42, sz, 0.75, 0.34, 0.55, '#8d6e63');
+          vb.addBox(sx, 0.78, sz, 0.85, 0.10, 0.65, col);
+        });
+
+        // Oak trees & street lanterns on the open town outskirts
+        addVoxelTree(vb, -4.1, 0.24, -4.1, 0.65, '#43a047', '#2e7d32');
+        addVoxelTree(vb,  4.1, 0.24, -4.0, 0.60, '#558b2f', '#33691e');
+        addVoxelTree(vb, -4.1, 0.24,  4.1, 0.58, '#43a047', '#2e7d32');
+        addVoxelTree(vb,  4.1, 0.24,  4.1, 0.62, '#66bb6a', '#388e3c');
+
+        root.add(vb.buildGroup('Medieval_Static'));
+        return root;
+      },
+
+      // 17: PASTORAL HOMESTEAD
+      homestead(nb) {
+        const root = new THREE.Group();
+        root.name = 'Tile_17_Homestead';
+        const rng = mulberry32(808);
+        const vb = new VoxelBuilder();
+        addStandardPlinth(vb, 'soil');
+
+        for (let gx = 0; gx < 20; gx++) {
+          for (let gz = 0; gz < 20; gz++) {
+            const isCrossPath = (gx >= 9 && gx <= 10) || (gz >= 9 && gz <= 10);
+            const rawCol = isCrossPath ? '#b89a70' : (rng() > 0.5 ? '#7cb342' : '#8bc34a');
+            const { h, col } = blendCellWithNeighbors(gx, gz, 0.25, rawCol, nb, rng);
+            vb.addCell(gx, gz, 0, h, col);
+          }
+        }
+        addPitchedBuilding(vb, -2.5, 0.25, -2.8, 2.2, 1.15, 1.8, '#c5b097', '#795548', '#5d4037', false);
+        addPitchedBuilding(vb,  2.8, 0.25, -2.2, 2.0, 1.05, 1.6, '#b8a084', '#6d4c41', '#4e342e', true);
+        for (let r = 0; r < 4; r++) {
+          vb.addBox(-2.6, 0.29, 1.4 + r * 0.72, 2.6, 0.08, 0.38, '#5d4037');
+          for (let c = -3.6; c <= -1.6; c += 0.45) vb.addBox(c, 0.42, 1.4 + r * 0.72, 0.24, 0.20, 0.24, r % 2 === 0 ? '#43a047' : '#66bb6a');
+        }
+        addSheep(vb, 2.2, 0.25, 1.6, false);
+        addSheep(vb, 3.2, 0.25, 2.4, true);
+        vb.addBox(3.5, 0.43, 3.6, 0.45, 0.36, 0.45, '#e6c255');
+        root.add(vb.buildGroup('Homestead_Static'));
+        return root;
+      },
+
+      // 18: WATERMILL & CANAL FARM
+      watermill(nb) {
+        const root = new THREE.Group();
+        root.name = 'Tile_18_Watermill';
+        const rng = mulberry32(909);
+        const vb = new VoxelBuilder();
+        addStandardPlinth(vb, 'soil');
+
+        for (let gx = 0; gx < 20; gx++) {
+          for (let gz = 0; gz < 20; gz++) {
+            const isCanal = gx >= 4 && gx <= 6;
+            const isPath = (gz >= 9 && gz <= 10 && !isCanal);
+            if (isCanal) {
+              vb.addCell(gx, gz, 0, 0.06, '#37474f');
+              vb.addCell(gx, gz, 0.06, 0.22, '#29b6f6', { transparent: true, opacity: 0.78, roughness: 0.12 });
+            } else {
+              const rawCol = isPath ? '#c7ab7c' : (rng() > 0.5 ? '#7cb342' : '#689f38');
+              const { h, col } = blendCellWithNeighbors(gx, gz, 0.25, rawCol, nb, rng);
+              vb.addCell(gx, gz, 0, h, col);
+            }
+          }
+        }
+        addPitchedBuilding(vb, -3.5, 0.25, -1.6, 1.7, 1.15, 2.0, '#95a5a6', '#795548', '#5d4037', true);
+        addPitchedBuilding(vb,  0.6, 0.25, -3.2, 2.4, 1.05, 1.6, '#b8a084', '#d4b45e', '#6d4c41', false);
+        addPitchedBuilding(vb,  3.1, 0.25,  1.2, 1.8, 0.95, 2.2, '#b8a084', '#d4b45e', '#6d4c41', true);
+        for (let wx = -0.5; wx <= 3.8; wx += 0.35) {
+          for (let wz = -1.8; wz <= -0.4; wz += 0.35) vb.addBox(wx, 0.42, wz, 0.22, 0.34, 0.22, '#e6c245');
+        }
+        root.add(vb.buildGroup('Watermill_Static'));
+
+        const wheelVB = new VoxelBuilder();
+        wheelVB.addBox(0, 0, 0, 0.22, 0.22, 0.45, '#4e342e');
+        for (let a = 0; a < 8; a++) {
+          const ang = (a / 8) * Math.PI * 2;
+          wheelVB.addBox(0, Math.cos(ang) * 0.62, Math.sin(ang) * 0.62, 0.34, 0.14, 0.14, '#795548');
+        }
+        const wheelGroup = wheelVB.buildGroup('Waterwheel');
+        wheelGroup.position.set(-2.45, 0.65, -1.6);
+        root.add(wheelGroup);
+        root.userData.waterwheel = wheelGroup;
+        return root;
+      },
+
+      // 19: RED BARN & TRACTOR CROPLAND
+      redbarn(nb) {
+        const root = new THREE.Group();
+        root.name = 'Tile_19_RedBarn';
+        const rng = mulberry32(1010);
+        const vb = new VoxelBuilder();
+        addStandardPlinth(vb, 'soil');
+
+        for (let gx = 0; gx < 20; gx++) {
+          for (let gz = 0; gz < 20; gz++) {
+            const isTrack = (gx === 9 || gx === 10 || gz === 9 || gz === 10);
+            const { h, col } = blendCellWithNeighbors(gx, gz, 0.25, isTrack ? '#a88a64' : '#7cb342', nb, rng);
+            vb.addCell(gx, gz, 0, h, col);
+          }
+        }
+        addPitchedBuilding(vb, -2.4, 0.25, -2.7, 2.6, 1.25, 1.9, '#b73a32', '#9aa0a6', '#f5f5f5', false);
+        vb.addBox(-0.8, 1.10, -2.7, 0.72, 1.70, 0.72, '#cfd8dc');
+        addPitchedBuilding(vb,  2.7, 0.25, -2.2, 2.4, 1.20, 1.8, '#b73a32', '#9aa0a6', '#f5f5f5', true);
+        vb.addBox( 2.7, 1.05, -0.7, 0.68, 1.60, 0.68, '#cfd8dc');
+        for (let qx = -4.2; qx <= -1.0; qx += 0.42) for (let qz = 1.0; qz <= 4.3; qz += 0.36) vb.addBox(qx, 0.38, qz, 0.26, 0.26, 0.24, '#4e8c31');
+        for (let qx = 1.0; qx <= 4.2; qx += 0.42) for (let qz = 1.0; qz <= 4.3; qz += 0.36) vb.addBox(qx, 0.38, qz, 0.26, 0.26, 0.24, '#5e9e3c');
+        vb.addBox(0.0, 0.48, 0.0, 0.62, 0.30, 0.42, '#d32f2f');
+        vb.addBox(-0.15, 0.72, 0.0, 0.32, 0.24, 0.36, '#d32f2f');
+        addCow(vb, 0.4, 0.25, -2.5, false);
+        root.add(vb.buildGroup('RedBarn_Static'));
+        return root;
+      }
+    };
+
+
+    // Complete Freeciv Units Catalogue (51 official units)
+    const FREECIV_UNITS = [
+      { cat: 'Civilian & Expansion', items: [
+        { id: 'settlers',         name: 'Settlers',         domain: 'land', desc: 'Covered pioneer wagon' },
+        { id: 'workers',          name: 'Workers',          domain: 'land', desc: 'Pickaxe & shovel crew' },
+        { id: 'engineers',        name: 'Engineers',        domain: 'land', desc: 'Yellow bulldozer' },
+        { id: 'explorer',         name: 'Explorer',         domain: 'land', desc: 'Pack, hat & spyglass' },
+        { id: 'diplomat',         name: 'Diplomat',         domain: 'land', desc: 'Scroll & formal coat' },
+        { id: 'spy',              name: 'Spy',              domain: 'land', desc: 'Trenchcoat & fedora' },
+        { id: 'caravan',          name: 'Caravan',          domain: 'land', desc: 'Pack camel & trade crates' },
+        { id: 'freight',          name: 'Freight',          domain: 'land', desc: 'Heavy cargo truck' },
+        { id: 'barbarian_leader', name: 'Barbarian Leader', domain: 'land', desc: 'Horned helm & banner' }
+      ]},
+      { cat: 'Ancient & Medieval Infantry', items: [
+        { id: 'warriors',      name: 'Warriors',      domain: 'land', desc: 'Club & leather tunic' },
+        { id: 'phalanx',       name: 'Phalanx',       domain: 'land', desc: 'Bronze hoplite & spear' },
+        { id: 'archers',       name: 'Archers',       domain: 'land', desc: 'Longbow & quiver' },
+        { id: 'legion',        name: 'Legion',        domain: 'land', desc: 'Roman scutum & gladius' },
+        { id: 'pikemen',       name: 'Pikemen',       domain: 'land', desc: 'Steel plate & tall pike' },
+        { id: 'alpine_troops', name: 'Alpine Troops', domain: 'land', desc: 'Snow parka & skis' }
+      ]},
+      { cat: 'Mounted & Cavalry', items: [
+        { id: 'horsemen', name: 'Horsemen', domain: 'land', desc: 'Light spear rider' },
+        { id: 'chariot',  name: 'Chariot',  domain: 'land', desc: 'Bronze two-wheel chariot' },
+        { id: 'knights',  name: 'Knights',  domain: 'land', desc: 'Armored steed & lance' },
+        { id: 'dragoons', name: 'Dragoons', domain: 'land', desc: 'Mounted carbineer' },
+        { id: 'cavalry',  name: 'Cavalry',  domain: 'land', desc: 'Sabre cavalry trooper' }
+      ]},
+      { cat: 'Gunpowder & Modern Infantry', items: [
+        { id: 'musketeers',  name: 'Musketeers',  domain: 'land', desc: 'Plumed hat & musket' },
+        { id: 'riflemen',    name: 'Riflemen',    domain: 'land', desc: 'Khaki infantry & rifle' },
+        { id: 'marines',     name: 'Marines',     domain: 'land', desc: 'Camo amphibious troop' },
+        { id: 'paratroopers',name: 'Paratroopers',domain: 'land', desc: 'Jump pack & SMG' },
+        { id: 'partisan',    name: 'Partisan',    domain: 'land', desc: 'Beret & bandolier' }
+      ]},
+      { cat: 'Siege, Artillery & Armor', items: [
+        { id: 'catapult',  name: 'Catapult',  domain: 'land', desc: 'Timber siege thrower' },
+        { id: 'cannon',    name: 'Cannon',    domain: 'land', desc: 'Iron barrel on carriage' },
+        { id: 'artillery', name: 'Artillery', domain: 'land', desc: 'Field gun & shield' },
+        { id: 'howitzer',  name: 'Howitzer',  domain: 'land', desc: 'Self-propelled SPG' },
+        { id: 'armor',     name: 'Armor',     domain: 'land', desc: 'Main battle tank' },
+        { id: 'mech_inf',  name: 'Mech. Inf.',domain: 'land', desc: 'Armored IFV carrier' }
+      ]},
+      { cat: 'Naval Fleet', items: [
+        { id: 'trireme',       name: 'Trireme',       domain: 'sea', desc: 'Oared wooden galley' },
+        { id: 'caravel',       name: 'Caravel',       domain: 'sea', desc: 'Lateen exploration ship' },
+        { id: 'galleon',       name: 'Galleon',       domain: 'sea', desc: 'Multi-decked warship' },
+        { id: 'frigate',       name: 'Frigate',       domain: 'sea', desc: 'Three-masted warship' },
+        { id: 'ironclad',      name: 'Ironclad',      domain: 'sea', desc: 'Armored steam ram' },
+        { id: 'transport',     name: 'Transport',     domain: 'sea', desc: 'Troop & cargo steamer' },
+        { id: 'destroyer',     name: 'Destroyer',     domain: 'sea', desc: 'Fast escort warship' },
+        { id: 'cruiser',       name: 'Cruiser',       domain: 'sea', desc: 'Twin-turret cruiser' },
+        { id: 'aegis_cruiser', name: 'AEGIS Cruiser', domain: 'sea', desc: 'Phased-array radar ship' },
+        { id: 'battleship',    name: 'Battleship',    domain: 'sea', desc: 'Triple-turret dreadnought' },
+        { id: 'carrier',       name: 'Carrier',       domain: 'sea', desc: 'Flat-top aircraft carrier' },
+        { id: 'submarine',     name: 'Submarine',     domain: 'sea', desc: 'Dark stealth sub' }
+      ]},
+      { cat: 'Air & Missiles', items: [
+        { id: 'fighter',        name: 'Fighter',        domain: 'air', desc: 'Interceptor aircraft' },
+        { id: 'bomber',         name: 'Bomber',         domain: 'air', desc: 'Heavy twin-wing bomber' },
+        { id: 'helicopter',     name: 'Helicopter',     domain: 'air', desc: 'Attack gunship' },
+        { id: 'awacs',          name: 'AWACS',          domain: 'air', desc: 'Radar dome jet' },
+        { id: 'stealth_fighter',name: 'Stealth Fighter',domain: 'air', desc: 'Faceted dark stealth jet' },
+        { id: 'stealth_bomber', name: 'Stealth Bomber', domain: 'air', desc: 'Flying-wing bomber' },
+        { id: 'cruise_missile', name: 'Cruise Missile', domain: 'air', desc: 'Winged strike missile' },
+        { id: 'nuclear',        name: 'Nuclear',        domain: 'air', desc: 'ICBM nuclear missile' }
+      ]}
+    ];
+
+    const UNIT_META_MAP = Object.fromEntries(FREECIV_UNITS.flatMap(g => g.items).map(u => [u.id, u]));
+
+    // Helper: Voxel humanoid figure
+    function addVoxelSoldier(vb, cx, y, cz, bodyCol, headCol = '#f1c27d', legCol = '#37474f', helmCol = null, scale = 1.0) {
+      const s = scale;
+      vb.addBox(cx - 0.08*s, y + 0.16*s, cz, 0.11*s, 0.32*s, 0.12*s, legCol);
+      vb.addBox(cx + 0.08*s, y + 0.16*s, cz, 0.11*s, 0.32*s, 0.12*s, legCol);
+      vb.addBox(cx, y + 0.48*s, cz, 0.30*s, 0.36*s, 0.18*s, bodyCol);
+      vb.addBox(cx - 0.20*s, y + 0.48*s, cz, 0.10*s, 0.30*s, 0.12*s, bodyCol);
+      vb.addBox(cx + 0.20*s, y + 0.48*s, cz, 0.10*s, 0.30*s, 0.12*s, bodyCol);
+      vb.addBox(cx, y + 0.78*s, cz, 0.22*s, 0.22*s, 0.22*s, headCol);
+      if (helmCol) vb.addBox(cx, y + 0.89*s, cz, 0.26*s, 0.12*s, 0.26*s, helmCol);
+    }
+
+    // Helper: Voxel horse
+    function addVoxelHorse(vb, cx, y, cz, coatCol = '#6d4c41', armorCol = null) {
+      vb.addBox(cx, y + 0.42, cz, 0.30, 0.28, 0.68, armorCol || coatCol);
+      vb.addBox(cx, y + 0.64, cz + 0.28, 0.18, 0.30, 0.18, coatCol);
+      vb.addBox(cx, y + 0.78, cz + 0.36, 0.16, 0.16, 0.24, coatCol);
+      [[-0.10, -0.24], [0.10, -0.24], [-0.10, 0.24], [0.10, 0.24]].forEach(([lx, lz]) => {
+        vb.addBox(cx + lx, y + 0.16, cz + lz, 0.08, 0.32, 0.08, coatCol);
+      });
+    }
+
+    // Helper: Voxel ship hull
+    function addVoxelShipHull(vb, len, wid, h, hullCol, deckCol = '#8d6e63') {
+      vb.addBox(0, h * 0.5, 0, wid, h, len, hullCol);
+      vb.addBox(0, h + 0.04, 0, wid * 0.86, 0.08, len * 0.90, deckCol);
+      vb.addBox(0, h * 0.6, len * 0.5 + 0.18, wid * 0.5, h * 0.7, 0.36, hullCol);
+    }
+
+    // Build any of the 51 Freeciv units in consistent voxel style
+    function buildFreecivUnit(unitId) {
+      const vb = new VoxelBuilder();
+      const group = new THREE.Group();
+      group.name = `Unit_${unitId}`;
+
+      switch (unitId) {
+        // --- CIVILIAN & EXPANSION ---
+        case 'settlers':
+          vb.addBox(0, 0.30, -0.1, 0.68, 0.16, 1.05, '#795548');
+          vb.addBox(0, 0.62, -0.1, 0.64, 0.52, 0.95, '#f5f0e6');
+          [[-0.36, -0.45], [0.36, -0.45], [-0.36, 0.25], [0.36, 0.25]].forEach(([wx, wz]) => vb.addBox(wx, 0.16, wz, 0.08, 0.32, 0.32, '#4e342e'));
+          addVoxelSoldier(vb, 0.45, 0, 0.45, '#1976d2', '#f1c27d', '#5d4037', '#8d6e63', 0.85);
+          break;
+        case 'workers':
+          addVoxelSoldier(vb, 0, 0, 0, '#d97706', '#f1c27d', '#455a64', '#facc15', 1.0);
+          vb.addBox(0.28, 0.45, 0.12, 0.06, 0.75, 0.06, '#5d4037');
+          vb.addBox(0.28, 0.80, 0.12, 0.28, 0.08, 0.08, '#90a4ae');
+          break;
+        case 'engineers':
+          vb.addBox(0, 0.18, 0, 0.88, 0.20, 1.05, '#263238');
+          vb.addBox(0, 0.46, -0.08, 0.72, 0.38, 0.78, '#eab308');
+          vb.addBox(0, 0.78, -0.15, 0.56, 0.32, 0.48, '#38bdf8', { roughness: 0.2 });
+          vb.addBox(0, 0.28, 0.62, 0.96, 0.34, 0.14, '#ca8a04');
+          break;
+        case 'explorer':
+          addVoxelSoldier(vb, 0, 0, 0, '#2e7d32', '#f1c27d', '#5d4037', '#795548', 1.0);
+          vb.addBox(0, 0.50, -0.16, 0.26, 0.34, 0.16, '#8d6e63');
+          vb.addBox(0.22, 0.64, 0.18, 0.08, 0.08, 0.28, '#fbc02d');
+          break;
+        case 'diplomat':
+          addVoxelSoldier(vb, 0, 0, 0, '#6a1b9a', '#f1c27d', '#311b92', '#fbc02d', 1.0);
+          vb.addBox(0.24, 0.52, 0.14, 0.10, 0.24, 0.10, '#fff8e1');
+          break;
+        case 'spy':
+          addVoxelSoldier(vb, 0, 0, 0, '#1f2937', '#f1c27d', '#111827', '#111827', 1.0);
+          vb.addBox(0, 0.86, 0, 0.36, 0.05, 0.36, '#111827');
+          break;
+        case 'caravan':
+          addVoxelHorse(vb, -0.15, 0, 0, '#c29b61', null);
+          vb.addBox(-0.15, 0.66, 0, 0.48, 0.28, 0.44, '#8d6e63');
+          vb.addBox(-0.15, 0.84, 0, 0.34, 0.14, 0.30, '#e53935');
+          addVoxelSoldier(vb, 0.38, 0, 0.25, '#f59e0b', '#f1c27d', '#78350f', '#fef3c7', 0.85);
+          break;
+        case 'freight':
+          vb.addBox(0, 0.22, 0, 0.72, 0.22, 1.45, '#37474f');
+          vb.addBox(0, 0.56, -0.20, 0.74, 0.50, 0.96, '#e11d48');
+          vb.addBox(0, 0.48, 0.48, 0.68, 0.38, 0.38, '#f8fafc');
+          vb.addBox(0, 0.52, 0.68, 0.56, 0.18, 0.04, '#38bdf8');
+          break;
+        case 'barbarian_leader':
+          addVoxelSoldier(vb, 0, 0, 0, '#7f1d1d', '#f1c27d', '#451a03', '#78716c', 1.08);
+          vb.addBox(-0.18, 1.04, 0, 0.08, 0.18, 0.08, '#fef3c7');
+          vb.addBox( 0.18, 1.04, 0, 0.08, 0.18, 0.08, '#fef3c7');
+          vb.addBox(-0.28, 0.75, -0.1, 0.06, 1.25, 0.06, '#5d4037');
+          vb.addBox(-0.46, 1.20, -0.1, 0.32, 0.24, 0.05, '#dc2626');
+          break;
+
+        // --- ANCIENT & MEDIEVAL INFANTRY ---
+        case 'warriors':
+          addVoxelSoldier(vb, 0, 0, 0, '#8d6e63', '#f1c27d', '#5d4037', null, 1.0);
+          vb.addBox(0.26, 0.58, 0.16, 0.12, 0.44, 0.12, '#4e342e');
+          break;
+        case 'phalanx':
+          addVoxelSoldier(vb, 0, 0, 0, '#b45309', '#f1c27d', '#78350f', '#d97706', 1.0);
+          vb.addBox(0, 1.02, 0, 0.10, 0.16, 0.26, '#dc2626');
+          vb.addBox(-0.24, 0.52, 0.14, 0.08, 0.44, 0.44, '#f59e0b', { metalness: 0.4 });
+          vb.addBox(0.24, 0.75, 0.12, 0.06, 1.35, 0.06, '#795548');
+          break;
+        case 'archers':
+          addVoxelSoldier(vb, 0, 0, 0, '#2e7d32', '#f1c27d', '#4e342e', '#1b5e20', 1.0);
+          vb.addBox(0.24, 0.55, 0.20, 0.06, 0.65, 0.14, '#8d6e63');
+          vb.addBox(0, 0.56, -0.16, 0.14, 0.36, 0.12, '#795548');
+          break;
+        case 'legion':
+          addVoxelSoldier(vb, 0, 0, 0, '#b91c1c', '#f1c27d', '#78350f', '#9ca3af', 1.0);
+          vb.addBox(-0.24, 0.50, 0.14, 0.08, 0.52, 0.38, '#dc2626');
+          vb.addBox(-0.26, 0.50, 0.14, 0.06, 0.18, 0.18, '#facc15');
+          vb.addBox(0.24, 0.56, 0.20, 0.06, 0.42, 0.06, '#cbd5e1');
+          break;
+        case 'pikemen':
+          addVoxelSoldier(vb, 0, 0, 0, '#64748b', '#f1c27d', '#334155', '#94a3b8', 1.0);
+          vb.addBox(0.24, 0.90, 0.10, 0.06, 1.65, 0.06, '#5d4037');
+          vb.addBox(0.24, 1.74, 0.10, 0.08, 0.18, 0.08, '#e2e8f0');
+          break;
+        case 'alpine_troops':
+          addVoxelSoldier(vb, 0, 0, 0, '#f1f5f9', '#f1c27d', '#cbd5e1', '#e2e8f0', 1.0);
+          vb.addBox(-0.10, 0.03, 0.08, 0.12, 0.05, 0.85, '#1e293b');
+          vb.addBox( 0.10, 0.03, 0.08, 0.12, 0.05, 0.85, '#1e293b');
+          vb.addBox(0.22, 0.54, 0.22, 0.07, 0.09, 0.56, '#334155');
+          break;
+
+        // --- MOUNTED & CAVALRY ---
+        case 'horsemen':
+          addVoxelHorse(vb, 0, 0, 0, '#795548');
+          addVoxelSoldier(vb, 0, 0.45, -0.04, '#d97706', '#f1c27d', '#5d4037', '#b45309', 0.82);
+          vb.addBox(0.22, 0.95, 0.10, 0.06, 1.15, 0.06, '#5d4037');
+          break;
+        case 'chariot':
+          addVoxelHorse(vb, 0, 0, 0.42, '#8d6e63');
+          vb.addBox(0, 0.30, -0.35, 0.64, 0.36, 0.52, '#b45309');
+          vb.addBox(-0.36, 0.22, -0.35, 0.08, 0.44, 0.44, '#78350f');
+          vb.addBox( 0.36, 0.22, -0.35, 0.08, 0.44, 0.44, '#78350f');
+          addVoxelSoldier(vb, 0, 0.25, -0.35, '#dc2626', '#f1c27d', '#78350f', '#f59e0b', 0.82);
+          break;
+        case 'knights':
+          addVoxelHorse(vb, 0, 0, 0, '#cbd5e1', '#94a3b8');
+          addVoxelSoldier(vb, 0, 0.46, -0.04, '#64748b', '#cbd5e1', '#475569', '#94a3b8', 0.85);
+          vb.addBox(-0.24, 0.85, 0.06, 0.08, 0.38, 0.30, '#dc2626');
+          vb.addBox(0.24, 1.00, 0.15, 0.07, 1.45, 0.07, '#cbd5e1');
+          break;
+        case 'dragoons':
+          addVoxelHorse(vb, 0, 0, 0, '#5d4037');
+          addVoxelSoldier(vb, 0, 0.45, -0.04, '#1d4ed8', '#f1c27d', '#f8fafc', '#1e293b', 0.82);
+          vb.addBox(0.22, 0.82, 0.20, 0.07, 0.08, 0.56, '#451a03');
+          break;
+        case 'cavalry':
+          addVoxelHorse(vb, 0, 0, 0, '#3e2723');
+          addVoxelSoldier(vb, 0, 0.45, -0.04, '#1e3a8a', '#f1c27d', '#1e293b', '#fbbf24', 0.84);
+          vb.addBox(0.22, 0.92, 0.18, 0.06, 0.48, 0.06, '#e2e8f0');
+          break;
+
+        // --- GUNPOWDER & MODERN INFANTRY ---
+        case 'musketeers':
+          addVoxelSoldier(vb, 0, 0, 0, '#1d4ed8', '#f1c27d', '#e2e8f0', '#1e293b', 1.0);
+          vb.addBox(0, 0.92, 0, 0.36, 0.06, 0.36, '#1e293b');
+          vb.addBox(0.22, 0.56, 0.24, 0.07, 0.08, 0.72, '#5d4037');
+          break;
+        case 'riflemen':
+          addVoxelSoldier(vb, 0, 0, 0, '#a16207', '#f1c27d', '#713f12', '#854d0e', 1.0);
+          vb.addBox(0.22, 0.54, 0.22, 0.07, 0.08, 0.64, '#451a03');
+          break;
+        case 'marines':
+          addVoxelSoldier(vb, 0, 0, 0, '#3f6212', '#f1c27d', '#365314', '#4d7c0f', 1.0);
+          vb.addBox(0.22, 0.54, 0.22, 0.08, 0.10, 0.56, '#1f2937');
+          break;
+        case 'paratroopers':
+          addVoxelSoldier(vb, 0, 0, 0, '#4b5563', '#f1c27d', '#374151', '#6b7280', 1.0);
+          vb.addBox(0, 0.50, -0.18, 0.28, 0.38, 0.16, '#9ca3af');
+          vb.addBox(0.22, 0.54, 0.18, 0.08, 0.10, 0.44, '#111827');
+          break;
+        case 'partisan':
+          addVoxelSoldier(vb, 0, 0, 0, '#57534e', '#f1c27d', '#292524', '#b91c1c', 1.0);
+          vb.addBox(0.22, 0.54, 0.20, 0.07, 0.09, 0.52, '#451a03');
+          break;
+
+        // --- SIEGE, ARTILLERY & ARMOR ---
+        case 'catapult':
+          vb.addBox(0, 0.20, 0, 0.72, 0.16, 1.05, '#6d4c41');
+          vb.addBox(-0.30, 0.48, 0.10, 0.12, 0.48, 0.14, '#5d4037');
+          vb.addBox( 0.30, 0.48, 0.10, 0.12, 0.48, 0.14, '#5d4037');
+          vb.addBox(0, 0.62, -0.15, 0.14, 0.14, 0.92, '#8d6e63');
+          vb.addBox(0, 0.72, -0.52, 0.28, 0.16, 0.28, '#9ca3af');
+          break;
+        case 'cannon':
+          vb.addBox(0, 0.22, -0.15, 0.48, 0.18, 0.78, '#795548');
+          vb.addBox(-0.32, 0.22, 0.15, 0.10, 0.44, 0.44, '#4e342e');
+          vb.addBox( 0.32, 0.22, 0.15, 0.10, 0.44, 0.44, '#4e342e');
+          vb.addBox(0, 0.40, 0.12, 0.24, 0.24, 0.85, '#37474f', { metalness: 0.5 });
+          break;
+        case 'artillery':
+          vb.addBox(0, 0.20, -0.25, 0.65, 0.14, 0.80, '#4d7c0f');
+          vb.addBox(0, 0.44, 0.20, 0.84, 0.44, 0.10, '#3f6212');
+          vb.addBox(0, 0.46, 0.36, 0.18, 0.18, 0.96, '#365314');
+          break;
+        case 'howitzer':
+          vb.addBox(0, 0.20, 0, 0.92, 0.26, 1.25, '#3f6212');
+          vb.addBox(0, 0.52, -0.10, 0.72, 0.38, 0.82, '#4d7c0f');
+          vb.addBox(0, 0.64, 0.56, 0.18, 0.18, 0.95, '#365314');
+          break;
+        case 'armor':
+          vb.addBox(-0.38, 0.18, 0, 0.22, 0.28, 1.35, '#1e293b');
+          vb.addBox( 0.38, 0.18, 0, 0.22, 0.28, 1.35, '#1e293b');
+          vb.addBox(0, 0.30, 0, 0.72, 0.26, 1.25, '#4d7c0f');
+          vb.addBox(0, 0.54, -0.05, 0.58, 0.26, 0.68, '#3f6212');
+          vb.addBox(0, 0.56, 0.58, 0.14, 0.14, 0.88, '#365314');
+          break;
+        case 'mech_inf':
+          vb.addBox(0, 0.22, 0, 0.84, 0.24, 1.30, '#334155');
+          vb.addBox(0, 0.46, 0, 0.78, 0.34, 1.20, '#65a30d');
+          vb.addBox(0, 0.70, 0.10, 0.42, 0.18, 0.44, '#4d7c0f');
+          vb.addBox(0, 0.72, 0.44, 0.08, 0.08, 0.42, '#1e293b');
+          break;
+
+        // --- NAVAL FLEET ---
+        case 'trireme':
+          addVoxelShipHull(vb, 1.5, 0.56, 0.26, '#795548');
+          vb.addBox(0, 0.72, 0, 0.08, 0.95, 0.08, '#5d4037');
+          vb.addBox(0, 0.78, 0.06, 0.68, 0.52, 0.06, '#fef3c7');
+          vb.addBox(0, 0.24, 0, 0.96, 0.05, 0.85, '#8d6e63');
+          break;
+        case 'caravel':
+          addVoxelShipHull(vb, 1.45, 0.62, 0.34, '#8d6e63');
+          vb.addBox(0, 0.82, 0.15, 0.08, 1.05, 0.08, '#5d4037');
+          vb.addBox(0, 0.88, 0.20, 0.58, 0.62, 0.06, '#f8fafc');
+          vb.addBox(0, 0.48, -0.45, 0.54, 0.22, 0.42, '#6d4c41');
+          break;
+        case 'galleon':
+          addVoxelShipHull(vb, 1.65, 0.72, 0.42, '#5d4037');
+          vb.addBox(0, 0.56, -0.52, 0.68, 0.32, 0.52, '#795548');
+          vb.addBox(0, 0.96, 0.2, 0.08, 1.15, 0.08, '#4e342e');
+          vb.addBox(0, 1.02, 0.24, 0.68, 0.64, 0.06, '#fffbeb');
+          break;
+        case 'frigate':
+          addVoxelShipHull(vb, 1.75, 0.68, 0.40, '#4e342e');
+          [-0.45, 0.05, 0.50].forEach(mz => {
+            vb.addBox(0, 0.95, mz, 0.07, 1.1, 0.07, '#3e2723');
+            vb.addBox(0, 1.00, mz + 0.04, 0.62, 0.56, 0.05, '#f8fafc');
+          });
+          break;
+        case 'ironclad':
+          addVoxelShipHull(vb, 1.65, 0.68, 0.32, '#37474f', '#546e7a');
+          vb.addBox(0, 0.48, 0, 0.54, 0.26, 0.92, '#455a64');
+          vb.addBox(0, 0.78, -0.15, 0.18, 0.48, 0.18, '#1e293b');
+          break;
+        case 'transport':
+          addVoxelShipHull(vb, 1.75, 0.76, 0.36, '#475569', '#94a3b8');
+          vb.addBox(0, 0.56, -0.35, 0.62, 0.36, 0.55, '#f1f5f9');
+          vb.addBox(0, 0.50,  0.30, 0.52, 0.24, 0.52, '#d97706');
+          break;
+        case 'destroyer':
+          addVoxelShipHull(vb, 1.80, 0.52, 0.28, '#64748b', '#475569');
+          vb.addBox(0, 0.48, 0.05, 0.34, 0.36, 0.64, '#94a3b8');
+          vb.addBox(0, 0.40, 0.56, 0.22, 0.18, 0.24, '#cbd5e1');
+          break;
+        case 'cruiser':
+          addVoxelShipHull(vb, 1.90, 0.58, 0.32, '#64748b', '#475569');
+          vb.addBox(0, 0.52, 0, 0.38, 0.40, 0.74, '#94a3b8');
+          vb.addBox(0, 0.44,  0.60, 0.26, 0.18, 0.28, '#cbd5e1');
+          vb.addBox(0, 0.44, -0.58, 0.26, 0.18, 0.28, '#cbd5e1');
+          break;
+        case 'aegis_cruiser':
+          addVoxelShipHull(vb, 1.90, 0.60, 0.34, '#475569', '#334155');
+          vb.addBox(0, 0.58, 0, 0.42, 0.52, 0.76, '#94a3b8');
+          vb.addBox(0, 0.62, 0.39, 0.24, 0.22, 0.06, '#38bdf8');
+          vb.addBox(0, 0.42, 0.62, 0.32, 0.14, 0.32, '#cbd5e1');
+          break;
+        case 'battleship':
+          addVoxelShipHull(vb, 2.05, 0.74, 0.38, '#475569', '#334155');
+          vb.addBox(0, 0.60, -0.05, 0.44, 0.48, 0.82, '#64748b');
+          vb.addBox(0, 0.48,  0.64, 0.34, 0.22, 0.34, '#94a3b8');
+          vb.addBox(0, 0.48, -0.66, 0.34, 0.22, 0.34, '#94a3b8');
+          vb.addBox(0, 0.50,  0.88, 0.12, 0.08, 0.35, '#cbd5e1');
+          break;
+        case 'carrier':
+          addVoxelShipHull(vb, 2.15, 0.88, 0.42, '#334155', '#1e293b');
+          vb.addBox(0, 0.48, 0, 0.98, 0.10, 2.15, '#475569');
+          vb.addBox(0, 0.54, 0, 0.10, 0.02, 2.00, '#facc15');
+          vb.addBox(0.36, 0.72, -0.25, 0.22, 0.42, 0.48, '#94a3b8');
+          vb.addBox(-0.18, 0.58, 0.45, 0.26, 0.10, 0.32, '#cbd5e1');
+          break;
+        case 'submarine':
+          vb.addBox(0, 0.18, 0, 0.44, 0.28, 1.75, '#1e293b');
+          vb.addBox(0, 0.42, 0.12, 0.18, 0.28, 0.42, '#334155');
+          vb.addBox(0, 0.64, 0.16, 0.05, 0.22, 0.05, '#94a3b8');
+          break;
+
+        // --- AIR & MISSILES ---
+        case 'fighter':
+          vb.addBox(0, 0.25, 0, 0.24, 0.22, 1.35, '#94a3b8');
+          vb.addBox(0, 0.24, 0.05, 1.45, 0.08, 0.42, '#cbd5e1');
+          vb.addBox(0, 0.44, -0.55, 0.08, 0.30, 0.26, '#dc2626');
+          vb.addBox(0, 0.38, 0.22, 0.16, 0.14, 0.36, '#38bdf8');
+          break;
+        case 'bomber':
+          vb.addBox(0, 0.30, 0, 0.34, 0.30, 1.65, '#475569');
+          vb.addBox(0, 0.32, 0.10, 1.95, 0.10, 0.52, '#64748b');
+          vb.addBox(0, 0.54, -0.68, 0.10, 0.38, 0.32, '#334155');
+          vb.addBox(0, 0.42, 0.45, 0.24, 0.16, 0.32, '#38bdf8');
+          break;
+        case 'helicopter': {
+          vb.addBox(0, 0.30, 0.10, 0.42, 0.34, 0.95, '#3f6212');
+          vb.addBox(0, 0.34, -0.58, 0.14, 0.16, 0.72, '#4d7c0f');
+          vb.addBox(0, 0.36, 0.45, 0.32, 0.18, 0.28, '#38bdf8');
+          const rotor = new VoxelBuilder();
+          rotor.addBox(0, 0, 0, 1.65, 0.05, 0.12, '#1e293b');
+          rotor.addBox(0, 0, 0, 0.12, 0.05, 1.65, '#1e293b');
+          const rGrp = rotor.buildGroup('HeliRotor');
+          rGrp.position.set(0, 0.54, 0.10);
+          group.add(rGrp);
+          group.userData.rotor = rGrp;
+          break;
+        }
+        case 'awacs':
+          vb.addBox(0, 0.30, 0, 0.30, 0.28, 1.65, '#e2e8f0');
+          vb.addBox(0, 0.30, 0.05, 1.85, 0.08, 0.46, '#cbd5e1');
+          vb.addBox(0, 0.62, -0.10, 0.72, 0.12, 0.72, '#1e293b');
+          vb.addBox(0, 0.64, -0.10, 0.42, 0.14, 0.42, '#f8fafc');
+          break;
+        case 'stealth_fighter':
+          vb.addBox(0, 0.22, 0, 0.36, 0.18, 1.35, '#1e293b');
+          vb.addBox(0, 0.20, -0.12, 1.40, 0.08, 0.62, '#111827');
+          vb.addBox(-0.18, 0.38, -0.52, 0.08, 0.24, 0.24, '#334155');
+          vb.addBox( 0.18, 0.38, -0.52, 0.08, 0.24, 0.24, '#334155');
+          break;
+        case 'stealth_bomber':
+          vb.addBox(0, 0.22, 0.10, 2.05, 0.12, 0.68, '#111827');
+          vb.addBox(0, 0.26, 0.22, 0.72, 0.16, 0.54, '#1e293b');
+          vb.addBox(0, 0.28, 0.40, 0.30, 0.12, 0.24, '#38bdf8');
+          break;
+        case 'cruise_missile':
+          vb.addBox(0, 0.25, 0, 0.22, 0.22, 1.25, '#f8fafc');
+          vb.addBox(0, 0.25, 0.56, 0.18, 0.18, 0.24, '#ef4444');
+          vb.addBox(0, 0.25, 0, 0.85, 0.06, 0.28, '#cbd5e1');
+          break;
+        case 'nuclear':
+          vb.addBox(0, 0.68, 0, 0.36, 1.25, 0.36, '#f8fafc');
+          vb.addBox(0, 1.40, 0, 0.26, 0.28, 0.26, '#dc2626');
+          vb.addBox(0, 0.18, 0, 0.64, 0.28, 0.14, '#374151');
+          vb.addBox(0, 0.18, 0, 0.14, 0.28, 0.64, '#374151');
+          break;
+      }
+
+      group.add(vb.buildGroup(`UnitMesh_${unitId}`));
+      return group;
+    }
+
+    function buildUnitsOverlay(unitIds, tileId) {
+      const container = new THREE.Group();
+      container.name = 'FreecivUnitsOverlay';
+      const arr = Array.from(unitIds);
+      const baseY = tileId === 'ocean' ? 0.18 : (tileId === 'coast' || tileId === 'lake' ? 0.20 : (tileId === 'hills' || tileId === 'mountains' ? 0.65 : 0.28));
+
+      arr.forEach((uid, idx) => {
+        const meta = UNIT_META_MAP[uid];
+        const uGroup = buildFreecivUnit(uid);
+        const angle = (idx / Math.max(1, arr.length)) * Math.PI * 2;
+        const rad = arr.length === 1 ? 0 : 2.1;
+        const px = Math.cos(angle) * rad;
+        const pz = Math.sin(angle) * rad;
+        const yOff = meta.domain === 'air' ? baseY + 1.85 : (meta.domain === 'sea' ? 0.14 : baseY);
+        uGroup.position.set(px, yOff, pz);
+        uGroup.scale.setScalar(1.15);
+        container.add(uGroup);
+      });
+      return container;
+    }
+
+    // =========================================================================
+    // 4. FREECIV TERRAIN IMPROVEMENTS / EXTRAS 3D BUILDER
+    // =========================================================================
+    function buildImprovementsOverlay(impIds, tileId) {
+      const vb = new VoxelBuilder();
+      const baseY = tileId === 'ocean' ? 0.16 : (tileId === 'hills' || tileId === 'mountains' ? 0.55 : 0.28);
+
+      impIds.forEach((id) => {
+        if (id === 'road') {
+          vb.addBox(0, baseY + 0.02, 0, 10, 0.05, 0.85, '#9e9788');
+          vb.addBox(0, baseY + 0.02, 0, 0.85, 0.05, 10, '#9e9788');
+          vb.addBox(0, baseY + 0.03, 0, 1.05, 0.04, 1.05, '#b8b0a0');
+        }
+        if (id === 'railroad') {
+          vb.addBox(0, baseY + 0.05, 0, 10, 0.04, 0.65, '#5d4037');
+          vb.addBox(0, baseY + 0.09, -0.18, 10, 0.05, 0.07, '#cfd8dc', { metalness: 0.5, roughness: 0.3 });
+          vb.addBox(0, baseY + 0.09,  0.18, 10, 0.05, 0.07, '#cfd8dc', { metalness: 0.5, roughness: 0.3 });
+        }
+        if (id === 'maglev') {
+          for (let x = -4.0; x <= 4.0; x += 2.0) vb.addBox(x, baseY + 0.25, 0, 0.28, 0.50, 0.28, '#546e7a');
+          vb.addBox(0, baseY + 0.55, 0, 10, 0.14, 0.56, '#eceff1');
+          vb.addBox(0, baseY + 0.63, 0, 10, 0.05, 0.18, '#00e5ff');
+        }
+        if (id === 'river') {
+          for (let i = -4.5; i <= 4.5; i += 0.5) {
+            const zOff = Math.sin(i * 0.55) * 1.3;
+            vb.addBox(i, baseY + 0.01, zOff, 0.55, 0.08, 0.95, '#1ca3ec', { transparent: true, opacity: 0.82, roughness: 0.1 });
+            vb.addBox(i, baseY + 0.04, zOff - 0.52, 0.35, 0.10, 0.18, '#78909c');
+          }
+        }
+        if (id === 'canal') {
+          vb.addBox(0, baseY + 0.08, -0.75, 10, 0.20, 0.24, '#90a4ae');
+          vb.addBox(0, baseY + 0.08,  0.75, 10, 0.20, 0.24, '#90a4ae');
+          vb.addBox(0, baseY + 0.04,  0.00, 10, 0.12, 1.25, '#0288d1', { transparent: true, opacity: 0.82 });
+        }
+        if (id === 'bridge') {
+          vb.addBox(-0.9, baseY + 0.20, 0, 0.30, 0.40, 1.1, '#78909c');
+          vb.addBox( 0.9, baseY + 0.20, 0, 0.30, 0.40, 1.1, '#78909c');
+          vb.addBox( 0.0, baseY + 0.42, 0, 2.4, 0.14, 1.1, '#8d6e63');
+          vb.addBox( 0.0, baseY + 0.56, -0.5, 2.4, 0.14, 0.10, '#5d4037');
+          vb.addBox( 0.0, baseY + 0.56,  0.5, 2.4, 0.14, 0.10, '#5d4037');
+        }
+        if (id === 'irrigation') {
+          for (let x = -3.4; x <= -1.0; x += 0.8) {
+            vb.addBox(x, baseY + 0.03, 2.2, 0.18, 0.06, 3.2, '#29b6f6', { transparent: true, opacity: 0.8 });
+            vb.addBox(x + 0.4, baseY + 0.06, 2.2, 0.36, 0.10, 3.0, '#66bb6a');
+          }
+        }
+        if (id === 'farmland') {
+          for (let x = 1.2; x <= 3.8; x += 0.42) {
+            for (let z = 1.2; z <= 3.8; z += 0.42) vb.addBox(x, baseY + 0.16, z, 0.26, 0.30, 0.26, '#e6c245');
+          }
+          addPitchedBuilding(vb, 2.5, baseY, -2.8, 1.3, 0.75, 1.1, '#c5b097', '#b73a32', '#5d4037', false);
+        }
+        if (id === 'mine') {
+          vb.addBox(-2.8, baseY + 0.45, -2.5, 1.4, 0.9, 1.2, '#546e7a');
+          vb.addBox(-2.8, baseY + 0.32, -1.85, 0.65, 0.64, 0.15, '#1e293b');
+          vb.addBox(-2.8, baseY + 0.12, -1.2, 0.36, 0.24, 0.42, '#455a64');
+          vb.addBox(-1.6, baseY + 0.22, -2.4, 0.65, 0.44, 0.65, '#37474f');
+        }
+        if (id === 'oil_well') {
+          vb.addBox(2.2, baseY + 0.40, 2.2, 0.28, 0.80, 0.28, '#d32f2f');
+          vb.addBox(2.2, baseY + 0.86, 2.2, 1.10, 0.16, 0.22, '#212121');
+          vb.addBox(3.3, baseY + 0.32, 2.2, 0.65, 0.64, 0.65, '#cfd8dc');
+        }
+        if (id === 'oil_platform') {
+          const py = baseY + 0.55;
+          vb.addBox(-0.8, py - 0.3, -0.8, 0.22, 1.1, 0.22, '#f57c00');
+          vb.addBox( 0.8, py - 0.3, -0.8, 0.22, 1.1, 0.22, '#f57c00');
+          vb.addBox(-0.8, py - 0.3,  0.8, 0.22, 1.1, 0.22, '#f57c00');
+          vb.addBox( 0.8, py - 0.3,  0.8, 0.22, 1.1, 0.22, '#f57c00');
+          vb.addBox(0, py + 0.25, 0, 2.2, 0.18, 2.2, '#546e7a');
+          vb.addBox(0, py + 0.95, 0, 0.42, 1.2, 0.42, '#cfd8dc');
+          vb.addBox(-0.8, py + 0.38, 0.7, 0.7, 0.08, 0.7, '#fdd835');
+        }
+        if (id === 'fort') {
+          vb.addBox(0, baseY + 0.28, -0.8, 1.8, 0.56, 0.16, '#795548');
+          vb.addBox(0, baseY + 0.28,  0.8, 1.8, 0.56, 0.16, '#795548');
+          vb.addBox(-0.8, baseY + 0.28, 0, 0.16, 0.56, 1.8, '#795548');
+          vb.addBox( 0.8, baseY + 0.28, 0, 0.16, 0.56, 1.8, '#795548');
+          vb.addBox(0.5, baseY + 0.55, -0.5, 0.45, 1.1, 0.45, '#5d4037');
+        }
+        if (id === 'fortress') {
+          vb.addBox(0, baseY + 0.45, 0, 2.4, 0.9, 2.4, '#78909c');
+          [[-1.1, -1.1], [1.1, -1.1], [-1.1, 1.1], [1.1, 1.1]].forEach(([x, z]) => {
+            vb.addBox(x, baseY + 0.65, z, 0.55, 1.3, 0.55, '#607d8b');
+          });
+          vb.addBox(0, baseY + 1.25, 0, 0.08, 0.7, 0.08, '#4e342e');
+          vb.addBox(0.22, baseY + 1.45, 0, 0.38, 0.24, 0.05, '#d32f2f');
+        }
+        if (id === 'castle') {
+          vb.addBox(0, baseY + 0.85, 0, 2.0, 1.7, 1.8, '#8b9199');
+          vb.addBox(0, baseY + 1.85, 0, 2.2, 0.28, 2.0, '#546e7a');
+          vb.addBox(-0.8, baseY + 1.25, 0.9, 0.5, 2.5, 0.5, '#6e747c');
+          vb.addBox( 0.8, baseY + 1.25, 0.9, 0.5, 2.5, 0.5, '#6e747c');
+          vb.addBox(0, baseY + 2.25, 0, 0.08, 0.8, 0.08, '#4e342e');
+          vb.addBox(0.25, baseY + 2.45, 0, 0.45, 0.28, 0.06, '#fbc02d');
+        }
+        if (id === 'bunker') {
+          vb.addBox(-2.2, baseY + 0.28, 2.2, 1.6, 0.56, 1.4, '#6b7280');
+          vb.addBox(-2.2, baseY + 0.62, 2.2, 1.8, 0.16, 1.6, '#4b5563');
+          vb.addBox(-2.2, baseY + 0.42, 2.92, 0.9, 0.12, 0.08, '#111827');
+        }
+        if (id === 'airstrip') {
+          vb.addBox(0, baseY + 0.04, -2.5, 7.2, 0.08, 1.4, '#374151');
+          for (let x = -3.0; x <= 3.0; x += 1.0) vb.addBox(x, baseY + 0.09, -2.5, 0.5, 0.02, 0.12, '#f9fafb');
+          vb.addBox(3.4, baseY + 0.4, -1.6, 0.08, 0.8, 0.08, '#9ca3af');
+          vb.addBox(3.6, baseY + 0.72, -1.6, 0.35, 0.14, 0.14, '#f97316');
+        }
+        if (id === 'airbase') {
+          vb.addBox(0, baseY + 0.04, 2.6, 7.0, 0.08, 1.4, '#374151');
+          vb.addBox(-2.4, baseY + 0.42, 1.2, 1.6, 0.84, 1.2, '#9ca3af');
+          vb.addBox(-0.8, baseY + 0.75, 1.2, 0.48, 1.5, 0.48, '#cbd5e1');
+          vb.addBox(-0.8, baseY + 1.55, 1.2, 0.68, 0.28, 0.68, '#38bdf8');
+          vb.addBox(-0.8, baseY + 1.85, 1.2, 0.42, 0.20, 0.08, '#f8fafc');
+        }
+        if (id === 'buoy') {
+          vb.addBox(0, baseY + 0.14, 0, 0.52, 0.24, 0.52, '#ef4444');
+          vb.addBox(0, baseY + 0.46, 0, 0.22, 0.42, 0.22, '#ffffff');
+          vb.addBox(0, baseY + 0.74, 0, 0.16, 0.16, 0.16, '#fbbf24');
+        }
+        if (id === 'hideout') {
+          vb.addBox(2.6, baseY + 0.24, -2.6, 0.9, 0.48, 0.8, '#3f6212');
+          vb.addBox(2.6, baseY + 0.52, -2.6, 1.0, 0.14, 0.9, '#365314');
+          vb.addBox(1.8, baseY + 0.12, -2.6, 0.2, 0.24, 0.2, '#f97316');
+        }
+        if (id === 'village') {
+          [[-2.2, -1.8], [-1.2, -2.6], [-2.8, -2.9]].forEach(([vx, vz]) => {
+            vb.addBox(vx, baseY + 0.24, vz, 0.65, 0.48, 0.65, '#b89b72');
+            vb.addBox(vx, baseY + 0.58, vz, 0.78, 0.22, 0.78, '#d4b45e');
+          });
+          vb.addBox(-2.0, baseY + 0.50, -2.2, 0.14, 1.0, 0.14, '#5d4037');
+        }
+        if (id === 'ruins') {
+          vb.addBox(2.0, baseY + 0.45, -2.2, 0.24, 0.90, 0.24, '#9ca3af');
+          vb.addBox(2.8, baseY + 0.30, -2.2, 0.24, 0.60, 0.24, '#9ca3af');
+          vb.addBox(2.4, baseY + 0.18, -1.5, 0.95, 0.24, 0.24, '#6b7280');
+          vb.addBox(2.1, baseY + 0.12, -2.2, 0.35, 0.18, 0.35, '#65a30d');
+        }
+        if (id === 'pollution') {
+          vb.addBox(-1.8, baseY + 0.04, 1.8, 1.6, 0.08, 1.4, '#4d7c0f');
+          vb.addBox(-1.2, baseY + 0.22, 2.1, 0.55, 0.44, 0.55, '#374151');
+          vb.addBox(-1.2, baseY + 0.58, 2.1, 0.22, 0.55, 0.22, '#1f2937');
+        }
+        if (id === 'fallout') {
+          vb.addBox(1.8, baseY + 0.06, 1.8, 1.4, 0.12, 1.4, '#84cc16');
+          vb.addBox(1.8, baseY + 0.14, 1.8, 0.6, 0.10, 0.6, '#fde047');
+          vb.addBox(1.2, baseY + 0.18, 1.2, 0.35, 0.24, 0.35, '#a3e635');
+        }
+      });
+
+      return vb.buildGroup('FreecivImprovements');
+    }
+
+    // =========================================================================
+    // 5. THREE.JS SCENE, ORBIT CONTROLS, GRID BLENDING & GLB EXPORTER
+    // =========================================================================
+    const container = document.getElementById('canvas-container');
+    const scene = new THREE.Scene();
+
+    const camera = new THREE.PerspectiveCamera(36, window.innerWidth / window.innerHeight, 0.1, 300);
+    camera.position.set(13.5, 11.5, 13.5);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.outputEncoding = THREE.sRGBEncoding;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 0.98;
+    container.appendChild(renderer.domElement);
+
+    class SimpleOrbitControls {
+      constructor(cam, dom) {
+        this.camera = cam;
+        this.dom = dom;
+        this.target = new THREE.Vector3(0, 0.8, 0);
+        this.autoRotate = false;
+        this.autoRotateSpeed = 1.4;
+        this.minDistance = 6;
+        this.maxDistance = 110;
+        this.maxPolarAngle = Math.PI * 0.48;
+        this.spherical = new THREE.Spherical();
+        this.sphericalDelta = new THREE.Spherical();
+        this.panOffset = new THREE.Vector3();
+        this.scale = 1;
+        this.isDragging = false;
+        this.isPanning = false;
+        this.prev = { x: 0, y: 0 };
+        this._syncFromCamera();
+
+        dom.addEventListener('pointerdown', (e) => {
+          this.isDragging = true;
+          this.isPanning = (e.button === 2 || e.shiftKey);
+          this.prev = { x: e.clientX, y: e.clientY };
+          dom.setPointerCapture(e.pointerId);
+        });
+        dom.addEventListener('pointermove', (e) => {
+          if (!this.isDragging) return;
+          const dx = e.clientX - this.prev.x;
+          const dy = e.clientY - this.prev.y;
+          this.prev = { x: e.clientX, y: e.clientY };
+          if (this.isPanning) {
+            const dist = this.spherical.radius;
+            const factor = dist * 0.0015;
+            const right = new THREE.Vector3().setFromMatrixColumn(this.camera.matrix, 0);
+            const up = new THREE.Vector3().setFromMatrixColumn(this.camera.matrix, 1);
+            this.panOffset.addScaledVector(right, -dx * factor);
+            this.panOffset.addScaledVector(up, dy * factor);
+          } else {
+            this.sphericalDelta.theta -= (2 * Math.PI * dx) / dom.clientHeight * 0.7;
+            this.sphericalDelta.phi -= (2 * Math.PI * dy) / dom.clientHeight * 0.7;
+          }
+        });
+        dom.addEventListener('pointerup', (e) => {
+          this.isDragging = false;
+          try { dom.releasePointerCapture(e.pointerId); } catch (_) {}
+        });
+        dom.addEventListener('contextmenu', (e) => e.preventDefault());
+        dom.addEventListener('wheel', (e) => {
+          e.preventDefault();
+          this.scale *= (e.deltaY > 0) ? 1.08 : 0.92;
+        }, { passive: false });
+      }
+      _syncFromCamera() {
+        const offset = new THREE.Vector3().copy(this.camera.position).sub(this.target);
+        this.spherical.setFromVector3(offset);
+      }
+      update() {
+        this._syncFromCamera();
+        if (this.autoRotate && !this.isDragging) {
+          this.sphericalDelta.theta -= 0.003 * this.autoRotateSpeed;
+        }
+        this.spherical.theta += this.sphericalDelta.theta * 0.25;
+        this.spherical.phi += this.sphericalDelta.phi * 0.25;
+        this.spherical.phi = Math.max(0.12, Math.min(this.maxPolarAngle, this.spherical.phi));
+        this.spherical.radius = Math.max(this.minDistance, Math.min(this.maxDistance, this.spherical.radius * this.scale));
+        this.target.add(this.panOffset);
+        const offset = new THREE.Vector3().setFromSpherical(this.spherical);
+        this.camera.position.copy(this.target).add(offset);
+        this.camera.lookAt(this.target);
+        this.sphericalDelta.theta *= 0.75;
+        this.sphericalDelta.phi *= 0.75;
+        this.panOffset.multiplyScalar(0.75);
+        this.scale = 1 + (this.scale - 1) * 0.5;
+      }
+    }
+    const controls = new SimpleOrbitControls(camera, renderer.domElement);
+
+    const hemiLight = new THREE.HemisphereLight('#eef4ff', '#6e5a47', 0.54);
+    scene.add(hemiLight);
+
+    const dirLight = new THREE.DirectionalLight('#fff5e0', 1.12);
+    dirLight.position.set(16, 26, 14);
+    dirLight.castShadow = true;
+    dirLight.shadow.mapSize.width = 2048;
+    dirLight.shadow.mapSize.height = 2048;
+    dirLight.shadow.camera.near = 2;
+    dirLight.shadow.camera.far = 90;
+    dirLight.shadow.bias = -0.0005;
+    scene.add(dirLight);
+
+    const rimLight = new THREE.DirectionalLight('#b3dcff', 0.24);
+    rimLight.position.set(-12, 8, -14);
+    scene.add(rimLight);
+
+    const activeRoot = new THREE.Group();
+    activeRoot.name = 'ActiveVoxelScene';
+    scene.add(activeRoot);
+
+    let gridOrder = [...TILES_META];
+    let activeIndex = 0;
+    let isGridMode = false;
+    let isMapMode = false;
+    let mapSeed = 4242;
+    let mapOrder = generatePlausibleMap(mapSeed, 6);
+    let blendNeighbors = true;
+    let matchStyle = 'full';
+    let blendRadius = 3;
+    let isAnimating = true;
+    const activeImprovements = new Set();
+    const activeUnits = new Set();
+    let soloUnitMode = false;
+    const singleNeighbors = { n: 'meadow', s: 'ocean', w: 'forest', e: 'ocean' };
+
+    function buildNeighborBlendSeams(order, cols, spacing) {
+      const vb = new VoxelBuilder();
+      const vbWater = new VoxelBuilder();
+      const rng = mulberry32(9991);
+      const half = spacing * 0.5;
+      const rows = Math.ceil(order.length / cols);
+      const xOff = (cols - 1) * 0.5;
+      const zOff = (rows - 1) * 0.5;
+      const coralColors = ['#ff6b6b', '#ff9f43', '#f368e0', '#feca57', '#48dbfb', '#a29bfe'];
+
+      const addSeamStrip = (idA, idB, xCenter, zCenter, vertical) => {
+        const pA = EDGE_PROFILES[idA];
+        const pB = EDGE_PROFILES[idB];
+        const isWaterA = (idA === 'ocean' || idA === 'coast' || idA === 'lake');
+        const isWaterB = (idB === 'ocean' || idB === 'coast' || idB === 'lake');
+        const isWaterSeam = isWaterA && isWaterB;
+
+        for (let i = 0; i < 20; i++) {
+          const along = -4.75 + i * 0.5;
+          for (let s = -1; s <= 1; s++) {
+            const t = (s + 1) / 2;
+            const ox = vertical ? xCenter + s * 0.25 : xCenter + along;
+            const oz = vertical ? zCenter + along : zCenter + s * 0.25;
+            const sx = vertical ? 0.26 : 0.52;
+            const sz = vertical ? 0.52 : 0.26;
+
+            if (isWaterSeam) {
+              // Smooth submerged seabed & gentle coral reef (never rises above y=0.16 water, no overlapping water Z-fighting)
+              if (s === 0 && (idA === 'ocean' || idB === 'ocean' || idA === 'coast' || idB === 'coast')) {
+                const bedTop = -0.34;
+                if (rng() > 0.62) {
+                  const cCol = coralColors[Math.floor(rng() * coralColors.length)];
+                  const ch = 0.12 + rng() * 0.12;
+                  vb.addBox(ox, bedTop + ch * 0.5, oz, sx * 0.8, ch, sz * 0.8, cCol);
+                }
+              }
+            } else {
+              const useB = rng() < t;
+              const prof = useB ? pB : pA;
+              const hLerp = pA.h * (1 - t) + pB.h * t + (rng() - 0.5) * 0.06;
+              const h = Math.max(0.16, Math.round(hLerp / 0.08) * 0.08);
+              const col = prof.colors[Math.floor(rng() * prof.colors.length)];
+              vb.addBox(ox, h * 0.5, oz, sx, h + 0.03, sz, col);
+
+              if ((pA.waterY && pB.waterY) && rng() > 0.3) {
+                const wy = Math.min(pA.waterY, pB.waterY);
+                vbWater.addBox(ox, wy * 0.5 + 0.02, oz, sx, wy * 0.7, sz, '#26c6da', { transparent: true, opacity: 0.74, roughness: 0.12 });
+              }
+            }
+          }
+        }
+      };
+
+      for (let idx = 0; idx < order.length; idx++) {
+        const r = Math.floor(idx / cols);
+        const c = idx % cols;
+        const x = (c - xOff) * spacing;
+        const z = (r - zOff) * spacing;
+        if (c + 1 < cols && idx + 1 < order.length) {
+          addSeamStrip(order[idx].id, order[idx + 1].id, x + half, z, true);
+        }
+        if (idx + cols < order.length) {
+          addSeamStrip(order[idx].id, order[idx + cols].id, x, z + half, false);
+        }
+      }
+      const grp = new THREE.Group();
+      grp.name = 'NeighborBlendSeams';
+      grp.add(vb.buildGroup('BlendSeam_Solid'));
+      grp.add(vbWater.buildGroup('BlendSeam_Water'));
+      return grp;
+    }
+
+    // Plausible Freeciv-style 6x6 Map Generator
+    function generatePlausibleMap(seed, size = 6) {
+      const rng = mulberry32(seed);
+      const p1 = rng() * 10, p2 = rng() * 10;
+      const grid = [];
+
+      const raw = [];
+      for (let r = 0; r < size; r++) {
+        for (let c = 0; c < size; c++) {
+          const nx = (c - (size - 1) / 2) / (size / 2);
+          const nz = (r - (size - 1) / 2) / (size / 2);
+          const edgeDist = Math.sqrt(nx * nx + nz * nz);
+          const elev = Math.sin(c * 0.9 + p1) * Math.cos(r * 0.85 + p2) * 0.45 + (1.0 - edgeDist * 0.85) + (rng() - 0.5) * 0.22;
+          const moist = Math.cos(c * 0.7 - p2) * Math.sin(r * 0.75 + p1) * 0.5 + 0.5;
+          const lat = Math.abs(r - (size - 1) / 2) / ((size - 1) / 2);
+          raw.push({ r, c, elev, moist, lat });
+        }
+      }
+
+      for (let i = 0; i < raw.length; i++) {
+        const { elev, moist, lat } = raw[i];
+        let id = 'ocean';
+        if (elev > 0.24) {
+          if (elev > 0.95) id = 'mountains';
+          else if (elev > 0.76) id = 'hills';
+          else if (lat > 0.86) id = elev > 0.58 ? 'ice' : 'tundra';
+          else if (moist > 0.72) id = lat < 0.35 ? 'jungle' : (rng() > 0.65 ? 'swamp' : 'forest');
+          else if (moist < 0.28) id = lat < 0.48 ? 'desert' : 'plains';
+          else if (elev < 0.34 && moist > 0.62) id = 'lake';
+          else {
+            const pick = rng();
+            if (pick > 0.88) id = 'medieval';
+            else if (pick > 0.80) id = 'ancient';
+            else if (pick > 0.73) id = 'watermill';
+            else if (pick > 0.66) id = 'homestead';
+            else if (pick > 0.42) id = 'forest';
+            else if (pick > 0.20) id = 'meadow';
+            else id = 'plains';
+          }
+        }
+        grid.push(META_BY_ID[id]);
+      }
+
+      // Convert any Ocean tile cardinally adjacent to Land into a Coast tile (Freeciv rule)
+      const finalGrid = [...grid];
+      for (let r = 0; r < size; r++) {
+        for (let c = 0; c < size; c++) {
+          const idx = r * size + c;
+          if (grid[idx].id !== 'ocean') continue;
+          const nbs = [
+            r > 0 ? grid[(r - 1) * size + c].id : null,
+            r + 1 < size ? grid[(r + 1) * size + c].id : null,
+            c > 0 ? grid[r * size + (c - 1)].id : null,
+            c + 1 < size ? grid[r * size + (c + 1)].id : null
+          ];
+          if (nbs.some(id => id && isLandId(id))) {
+            finalGrid[idx] = META_BY_ID['coast'];
+          }
+        }
+      }
+      return finalGrid;
+    }
+
+    function updateSceneStats() {
+      let meshes = 0, tris = 0;
+      activeRoot.traverse((obj) => {
+        if (obj.isMesh) {
+          meshes++;
+          const geom = obj.geometry;
+          if (geom.index) tris += geom.index.count / 3;
+          else if (geom.attributes.position) tris += geom.attributes.position.count / 3;
+        }
+      });
+      document.getElementById('stat-meshes').textContent = meshes.toLocaleString();
+      document.getElementById('stat-tris').textContent = Math.round(tris).toLocaleString();
+    }
+
+    function resetCamera() {
+      if (isGridMode || isMapMode) {
+        const dist = isMapMode ? 46 : 38;
+        camera.position.set(dist, dist * 0.9, dist);
+        controls.target.set(0, 0, 0);
+        dirLight.shadow.camera.left = -45;
+        dirLight.shadow.camera.right = 45;
+        dirLight.shadow.camera.top = 45;
+        dirLight.shadow.camera.bottom = -45;
+      } else {
+        camera.position.set(13.5, 11.5, 13.5);
+        controls.target.set(0, 0.8, 0);
+        dirLight.shadow.camera.left = -12;
+        dirLight.shadow.camera.right = 12;
+        dirLight.shadow.camera.top = 12;
+        dirLight.shadow.camera.bottom = -12;
+      }
+      dirLight.shadow.camera.updateProjectionMatrix();
+      controls.update();
+    }
+
+    function renderActiveScene() {
+      while (activeRoot.children.length > 0) {
+        activeRoot.remove(activeRoot.children[0]);
+      }
+
+      document.getElementById('btn-shuffle').classList.toggle('hidden', !isGridMode);
+      document.getElementById('btn-new-map').classList.toggle('hidden', !isMapMode);
+      document.getElementById('btn-grid-mode').classList.toggle('bg-slate-900', isGridMode);
+      document.getElementById('btn-grid-mode').classList.toggle('text-white', isGridMode);
+      document.getElementById('btn-map-mode').classList.toggle('bg-slate-900', isMapMode);
+      document.getElementById('btn-map-mode').classList.toggle('text-white', isMapMode);
+      document.getElementById('btn-blend').classList.toggle('bg-indigo-600', blendNeighbors);
+      document.getElementById('btn-blend').classList.toggle('text-white', blendNeighbors);
+
+      const meta = TILES_META[activeIndex];
+      const multiView = isGridMode || isMapMode;
+      document.getElementById('single-neighbor-card').classList.toggle('hidden', multiView);
+      const bm = `n${isLandId(singleNeighbors.n)?1:0}e${isLandId(singleNeighbors.e)?1:0}s${isLandId(singleNeighbors.s)?1:0}w${isLandId(singleNeighbors.w)?1:0}`;
+      document.getElementById('trident-bitmask').textContent = multiView ? `${matchStyle.toUpperCase()} · R${blendRadius}` : bm;
+
+      if (isMapMode) {
+        const cols = 6;
+        const spacing = blendNeighbors ? 10.0 : 11.8;
+        mapOrder.forEach((m, idx) => {
+          const r = Math.floor(idx / cols);
+          const c = idx % cols;
+          const nb = (blendNeighbors && matchStyle !== 'none') ? {
+            n: r > 0 ? mapOrder[idx - cols].id : null,
+            s: idx + cols < mapOrder.length ? mapOrder[idx + cols].id : null,
+            w: c > 0 ? mapOrder[idx - 1].id : null,
+            e: (c + 1 < cols && idx + 1 < mapOrder.length) ? mapOrder[idx + 1].id : null
+          } : null;
+          const tile = TILE_BUILDERS[m.id](nb);
+          tile.position.set((c - 2.5) * spacing, 0, (r - 2.5) * spacing);
+          activeRoot.add(tile);
+        });
+        if (blendNeighbors && matchStyle !== 'none') {
+          activeRoot.add(buildNeighborBlendSeams(mapOrder, cols, spacing));
+        }
+        document.getElementById('tile-badge').textContent = '36';
+        document.getElementById('tile-badge').style.background = '#0d9488';
+        document.getElementById('tile-title').textContent = 'Random Freeciv Map (6×6)';
+        document.getElementById('tile-subtitle').textContent = 'Coherent continent, coast, reef & biome transitions — test Blend & Trident modes';
+        document.getElementById('scene-mode-pill').textContent = blendNeighbors ? 'Map Blended' : 'Map Unblended';
+      } else if (isGridMode) {
+        const cols = 5;
+        const spacing = blendNeighbors ? 10.0 : 12.0;
+        gridOrder.forEach((m, idx) => {
+          const r = Math.floor(idx / cols);
+          const c = idx % cols;
+          const nb = (blendNeighbors && matchStyle !== 'none') ? {
+            n: r > 0 ? gridOrder[idx - cols].id : null,
+            s: idx + cols < gridOrder.length ? gridOrder[idx + cols].id : null,
+            w: c > 0 ? gridOrder[idx - 1].id : null,
+            e: (c + 1 < cols && idx + 1 < gridOrder.length) ? gridOrder[idx + 1].id : null
+          } : null;
+
+          const tile = TILE_BUILDERS[m.id](nb);
+          tile.position.set((c - 2) * spacing, 0, (r - 1.5) * spacing);
+          if (activeImprovements.size > 0 && m.id === meta.id) {
+            tile.add(buildImprovementsOverlay(activeImprovements, m.id));
+          }
+          if (activeUnits.size > 0 && m.id === meta.id) {
+            tile.add(buildUnitsOverlay(activeUnits, m.id));
+          }
+          activeRoot.add(tile);
+        });
+        if (blendNeighbors && matchStyle !== 'none') {
+          activeRoot.add(buildNeighborBlendSeams(gridOrder, 5, spacing));
+        }
+        document.getElementById('tile-badge').textContent = '19';
+        document.getElementById('tile-badge').style.background = blendNeighbors ? '#4f46e5' : '#1e293b';
+        document.getElementById('tile-title').textContent = blendNeighbors ? 'All 19 Freeciv Tiles (Blended)' : 'All 19 Freeciv Tiles';
+        document.getElementById('tile-subtitle').textContent = blendNeighbors
+          ? 'Dynamic neighbor transitions active — coastal shores hug adjacent land'
+          : '5×4 Freeciv diorama — toggle Blend to dynamically merge neighbors';
+        document.getElementById('scene-mode-pill').textContent = blendNeighbors ? 'Blended 5×4' : 'Grid Mode';
+      } else if (soloUnitMode && activeUnits.size > 0) {
+        const vbPed = new VoxelBuilder();
+        addStandardPlinth(vbPed, 'soil');
+        vbPed.addBox(0, 0.12, 0, 10, 0.24, 10, '#cbd5e1');
+        activeRoot.add(vbPed.buildGroup('UnitPedestal'));
+        const arr = Array.from(activeUnits);
+        arr.forEach((uid, idx) => {
+          const uGroup = buildFreecivUnit(uid);
+          const angle = (idx / Math.max(1, arr.length)) * Math.PI * 2;
+          const rad = arr.length === 1 ? 0 : 2.2;
+          uGroup.position.set(Math.cos(angle) * rad, 0.25, Math.sin(angle) * rad);
+          uGroup.scale.setScalar(2.1);
+          activeRoot.add(uGroup);
+        });
+        const firstUnit = UNIT_META_MAP[arr[0]];
+        document.getElementById('tile-badge').textContent = 'U';
+        document.getElementById('tile-badge').style.background = '#4f46e5';
+        document.getElementById('tile-title').textContent = arr.length === 1 ? firstUnit.name : `${arr.length} Freeciv Units`;
+        document.getElementById('tile-subtitle').textContent = arr.length === 1 ? firstUnit.desc : 'Solo pedestal showcase — exportable to .GLB';
+        document.getElementById('scene-mode-pill').textContent = 'Unit Solo';
+      } else {
+        const nb = (matchStyle !== 'none') ? singleNeighbors : null;
+        const tile = TILE_BUILDERS[meta.id](nb);
+        tile.position.set(0, 0, 0);
+        if (activeImprovements.size > 0) {
+          tile.add(buildImprovementsOverlay(activeImprovements, meta.id));
+        }
+        if (activeUnits.size > 0) {
+          tile.add(buildUnitsOverlay(activeUnits, meta.id));
+        }
+        activeRoot.add(tile);
+
+        document.getElementById('tile-badge').textContent = meta.num;
+        document.getElementById('tile-badge').style.background = meta.color;
+        document.getElementById('tile-title').textContent = meta.name;
+        document.getElementById('tile-subtitle').textContent = meta.desc;
+        document.getElementById('scene-mode-pill').textContent = 'Single Tile';
+      }
+
+      document.querySelectorAll('.tile-btn').forEach((btn, idx) => {
+        btn.classList.toggle('active', !multiView && idx === activeIndex);
+      });
+      const activeBtn = document.querySelectorAll('.tile-btn')[activeIndex];
+      if (activeBtn && !isGridMode) {
+        activeBtn.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' });
+      }
+      updateSceneStats();
+    }
+
+    // =========================================================================
+    // 6. UI BUILDERS, EVENT LISTENERS & GLB EXPORTER
+    // =========================================================================
+    const switcher = document.getElementById('tile-switcher');
+    TILES_META.forEach((meta, idx) => {
+      const btn = document.createElement('button');
+      btn.className = 'tile-btn px-2.5 py-1.5 rounded-xl border border-slate-200/80 bg-white/70 hover:bg-white text-xs font-medium text-slate-700 transition flex items-center gap-1.5 shrink-0';
+      btn.innerHTML = `<span class="tile-num px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-slate-200/80 text-slate-700">${meta.num}</span><span>${meta.name.split(' ')[0]}</span>`;
+      btn.title = `${meta.num}: ${meta.name}`;
+      btn.addEventListener('click', () => {
+        isGridMode = false; isMapMode = false;
+        activeIndex = idx;
+        renderActiveScene();
+        resetCamera();
+      });
+      switcher.appendChild(btn);
+    });
+
+    // Populate Freeciv Improvements Drawer
+    const impList = document.getElementById('improvements-list');
+    FREECIV_IMPROVEMENTS.forEach((group) => {
+      const sec = document.createElement('div');
+      sec.innerHTML = `<div class="text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1.5">${group.cat}</div>`;
+      const grid = document.createElement('div');
+      grid.className = 'grid grid-cols-2 gap-1.5';
+      group.items.forEach((item) => {
+        const chip = document.createElement('button');
+        chip.className = 'imp-chip text-left px-2 py-1.5 rounded-xl border border-slate-200/90 bg-white/70 hover:bg-white transition';
+        chip.dataset.imp = item.id;
+        chip.innerHTML = `<div class="font-semibold text-[11px] leading-tight">${item.name}</div><div class="text-[9px] opacity-70 truncate">${item.desc}</div>`;
+        chip.addEventListener('click', () => {
+          if (activeImprovements.has(item.id)) activeImprovements.delete(item.id);
+          else activeImprovements.add(item.id);
+          chip.classList.toggle('active', activeImprovements.has(item.id));
+          const badge = document.getElementById('imp-count-badge');
+          badge.textContent = activeImprovements.size;
+          badge.classList.toggle('hidden', activeImprovements.size === 0);
+          renderActiveScene();
+        });
+        grid.appendChild(chip);
+      });
+      sec.appendChild(grid);
+      impList.appendChild(sec);
+    });
+
+    // Populate N/E/S/W Neighbor Dropdowns with all 19 tiles + None
+    document.querySelectorAll('.nb-select').forEach((sel) => {
+      const side = sel.dataset.side;
+      const optNone = document.createElement('option');
+      optNone.value = '';
+      optNone.textContent = 'None';
+      sel.appendChild(optNone);
+      TILES_META.forEach((m) => {
+        const opt = document.createElement('option');
+        opt.value = m.id;
+        opt.textContent = m.name;
+        sel.appendChild(opt);
+      });
+      sel.value = singleNeighbors[side] || '';
+      sel.addEventListener('change', () => {
+        singleNeighbors[side] = sel.value || null;
+        renderActiveScene();
+      });
+    });
+
+    // Trident Match Style buttons (None / Bool / Full)
+    document.querySelectorAll('.mstyle-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        matchStyle = btn.dataset.mstyle;
+        document.querySelectorAll('.mstyle-btn').forEach((b) => {
+          const active = b.dataset.mstyle === matchStyle;
+          b.classList.toggle('bg-slate-900', active);
+          b.classList.toggle('text-white', active);
+          b.classList.toggle('border-slate-900', active);
+          b.classList.toggle('bg-white/80', !active);
+          b.classList.toggle('text-slate-700', !active);
+        });
+        renderActiveScene();
+      });
+    });
+
+    // Feather Radius Slider
+    const radSlider = document.getElementById('blend-radius-slider');
+    radSlider.addEventListener('input', () => {
+      blendRadius = parseInt(radSlider.value, 10);
+      document.getElementById('blend-radius-val').textContent = blendRadius;
+      renderActiveScene();
+    });
+
+    // Quick Land / Sea neighbor presets
+    document.getElementById('btn-nb-land').addEventListener('click', () => {
+      ['n', 'e', 's', 'w'].forEach((s) => { singleNeighbors[s] = 'meadow'; });
+      document.querySelectorAll('.nb-select').forEach((sel) => { sel.value = 'meadow'; });
+      renderActiveScene();
+    });
+    document.getElementById('btn-nb-sea').addEventListener('click', () => {
+      ['n', 'e', 's', 'w'].forEach((s) => { singleNeighbors[s] = 'ocean'; });
+      document.querySelectorAll('.nb-select').forEach((sel) => { sel.value = 'ocean'; });
+      renderActiveScene();
+    });
+
+    document.getElementById('btn-prev').addEventListener('click', () => {
+      isGridMode = false; isMapMode = false;
+      activeIndex = (activeIndex - 1 + TILES_META.length) % TILES_META.length;
+      renderActiveScene();
+      resetCamera();
+    });
+
+    document.getElementById('btn-next').addEventListener('click', () => {
+      isGridMode = false; isMapMode = false;
+      activeIndex = (activeIndex + 1) % TILES_META.length;
+      renderActiveScene();
+      resetCamera();
+    });
+
+    document.getElementById('btn-grid-mode').addEventListener('click', () => {
+      isGridMode = !isGridMode;
+      if (isGridMode) isMapMode = false;
+      renderActiveScene();
+      resetCamera();
+    });
+
+    document.getElementById('btn-map-mode').addEventListener('click', () => {
+      isMapMode = !isMapMode;
+      if (isMapMode) isGridMode = false;
+      renderActiveScene();
+      resetCamera();
+    });
+
+    document.getElementById('btn-new-map').addEventListener('click', () => {
+      mapSeed = Math.floor(Math.random() * 999999) + 1;
+      mapOrder = generatePlausibleMap(mapSeed, 6);
+      renderActiveScene();
+      showToast('Generated new plausible 6×6 Freeciv map');
+    });
+
+    document.getElementById('btn-blend').addEventListener('click', () => {
+      blendNeighbors = !blendNeighbors;
+      if (blendNeighbors && !isGridMode && !isMapMode) {
+        isMapMode = true;
+        resetCamera();
+        showToast('Switched to Random Map with Neighbor Blending');
+      }
+      renderActiveScene();
+    });
+
+    document.getElementById('btn-shuffle').addEventListener('click', () => {
+      for (let i = gridOrder.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [gridOrder[i], gridOrder[j]] = [gridOrder[j], gridOrder[i]];
+      }
+      renderActiveScene();
+      showToast('Shuffled 5×4 grid & dynamically re-blended neighbors');
+    });
+
+    document.getElementById('btn-improvements').addEventListener('click', () => {
+      document.getElementById('units-panel').classList.add('hidden');
+      document.getElementById('improvements-panel').classList.toggle('hidden');
+    });
+
+    // Populate Freeciv Units Drawer (51 Units)
+    const unitsList = document.getElementById('units-list');
+    function renderUnitsDrawer(filter = '') {
+      const q = filter.trim().toLowerCase();
+      unitsList.innerHTML = '';
+      FREECIV_UNITS.forEach((group) => {
+        const filtered = group.items.filter(u => !q || u.name.toLowerCase().includes(q) || u.desc.toLowerCase().includes(q) || group.cat.toLowerCase().includes(q));
+        if (filtered.length === 0) return;
+        const sec = document.createElement('div');
+        sec.innerHTML = `<div class="text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1.5">${group.cat} (${filtered.length})</div>`;
+        const grid = document.createElement('div');
+        grid.className = 'grid grid-cols-2 gap-1.5';
+        filtered.forEach((item) => {
+          const chip = document.createElement('button');
+          chip.className = 'imp-chip text-left px-2 py-1.5 rounded-xl border border-slate-200/90 bg-white/70 hover:bg-white transition' + (activeUnits.has(item.id) ? ' active' : '');
+          chip.innerHTML = `<div class="font-semibold text-[11px] leading-tight">${item.name}</div><div class="text-[9px] opacity-70 truncate">${item.desc}</div>`;
+          chip.addEventListener('click', () => {
+            if (activeUnits.has(item.id)) activeUnits.delete(item.id);
+            else activeUnits.add(item.id);
+            chip.classList.toggle('active', activeUnits.has(item.id));
+            const badge = document.getElementById('unit-count-badge');
+            badge.textContent = activeUnits.size;
+            badge.classList.toggle('hidden', activeUnits.size === 0);
+            renderActiveScene();
+          });
+          grid.appendChild(chip);
+        });
+        sec.appendChild(grid);
+        unitsList.appendChild(sec);
+      });
+    }
+    renderUnitsDrawer();
+
+    document.getElementById('unit-search').addEventListener('input', (e) => {
+      renderUnitsDrawer(e.target.value);
+    });
+    document.getElementById('btn-units').addEventListener('click', () => {
+      document.getElementById('improvements-panel').classList.add('hidden');
+      document.getElementById('units-panel').classList.toggle('hidden');
+    });
+    document.getElementById('btn-close-units').addEventListener('click', () => {
+      document.getElementById('units-panel').classList.add('hidden');
+    });
+    document.getElementById('btn-clear-units').addEventListener('click', () => {
+      activeUnits.clear();
+      soloUnitMode = false;
+      document.getElementById('btn-unit-pedestal').classList.remove('bg-indigo-600', 'text-white');
+      document.getElementById('unit-count-badge').classList.add('hidden');
+      renderUnitsDrawer(document.getElementById('unit-search').value);
+      renderActiveScene();
+    });
+    document.getElementById('btn-unit-pedestal').addEventListener('click', (e) => {
+      soloUnitMode = !soloUnitMode;
+      e.currentTarget.classList.toggle('bg-indigo-600', soloUnitMode);
+      e.currentTarget.classList.toggle('text-white', soloUnitMode);
+      if (soloUnitMode && activeUnits.size === 0) {
+        activeUnits.add('knights');
+        document.getElementById('unit-count-badge').textContent = '1';
+        document.getElementById('unit-count-badge').classList.remove('hidden');
+        renderUnitsDrawer(document.getElementById('unit-search').value);
+      }
+      renderActiveScene();
+    });
+
+    document.getElementById('btn-close-imps').addEventListener('click', () => {
+      document.getElementById('improvements-panel').classList.add('hidden');
+    });
+    document.getElementById('btn-clear-imps').addEventListener('click', () => {
+      activeImprovements.clear();
+      document.querySelectorAll('.imp-chip').forEach(c => c.classList.remove('active'));
+      document.getElementById('imp-count-badge').classList.add('hidden');
+      renderActiveScene();
+    });
+
+    document.getElementById('btn-autorotate').addEventListener('click', (e) => {
+      controls.autoRotate = !controls.autoRotate;
+      e.currentTarget.classList.toggle('bg-slate-900', controls.autoRotate);
+      e.currentTarget.classList.toggle('text-white', controls.autoRotate);
+    });
+
+    document.getElementById('btn-animate').addEventListener('click', (e) => {
+      isAnimating = !isAnimating;
+      e.currentTarget.classList.toggle('bg-emerald-100/80', isAnimating);
+      e.currentTarget.classList.toggle('text-emerald-800', isAnimating);
+    });
+
+    document.getElementById('btn-reset-cam').addEventListener('click', resetCamera);
+
+    let toastTimer = null;
+    function showToast(msg) {
+      const toast = document.getElementById('toast');
+      document.getElementById('toast-msg').textContent = msg;
+      toast.classList.remove('opacity-0', 'translate-y-2');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        toast.classList.add('opacity-0', 'translate-y-2');
+      }, 3200);
+    }
+
+    // Self-contained glTF 2.0 Binary (.GLB) Exporter
+    function exportObjectToGLB(rootObj) {
+      rootObj.updateMatrixWorld(true);
+      const nodes = [], meshes = [], materials = [], accessors = [], bufferViews = [], binChunks = [];
+      const matIndexMap = new Map();
+      let byteOffset = 0;
+
+      function pushBufferView(typedArray, target) {
+        const raw = new Uint8Array(typedArray.buffer, typedArray.byteOffset, typedArray.byteLength);
+        const pad = (4 - (raw.byteLength % 4)) % 4;
+        const padded = new Uint8Array(raw.byteLength + pad);
+        padded.set(raw);
+        binChunks.push(padded);
+        const bvIndex = bufferViews.length;
+        const bv = { buffer: 0, byteOffset, byteLength: raw.byteLength };
+        if (target) bv.target = target;
+        bufferViews.push(bv);
+        byteOffset += padded.byteLength;
+        return bvIndex;
+      }
+
+      function getMatIndex(mat) {
+        if (matIndexMap.has(mat.uuid)) return matIndexMap.get(mat.uuid);
+        const idx = materials.length;
+        const c = mat.color;
+        const gltfMat = {
+          name: mat.name || `Mat_${idx}`,
+          pbrMetallicRoughness: {
+            baseColorFactor: [c.r, c.g, c.b, mat.opacity ?? 1.0],
+            metallicFactor: mat.metalness ?? 0.04,
+            roughnessFactor: mat.roughness ?? 0.85
+          }
+        };
+        if (mat.transparent) gltfMat.alphaMode = 'BLEND';
+        materials.push(gltfMat);
+        matIndexMap.set(mat.uuid, idx);
+        return idx;
+      }
+
+      function processNode(obj) {
+        const node = { name: obj.name || 'Node' };
+        if (obj !== rootObj) {
+          const p = obj.position, q = obj.quaternion, s = obj.scale;
+          if (p.x !== 0 || p.y !== 0 || p.z !== 0) node.translation = [p.x, p.y, p.z];
+          if (q.x !== 0 || q.y !== 0 || q.z !== 0 || q.w !== 1) node.rotation = [q.x, q.y, q.z, q.w];
+          if (s.x !== 1 || s.y !== 1 || s.z !== 1) node.scale = [s.x, s.y, s.z];
+        }
+        if (obj.isMesh && obj.geometry) {
+          const geom = obj.geometry;
+          const pos = geom.attributes.position, norm = geom.attributes.normal, idxAttr = geom.index;
+          if (pos) {
+            const posArr = new Float32Array(pos.array);
+            let min = [Infinity, Infinity, Infinity], max = [-Infinity, -Infinity, -Infinity];
+            for (let i = 0; i < posArr.length; i += 3) {
+              for (let k = 0; k < 3; k++) {
+                if (posArr[i+k] < min[k]) min[k] = posArr[i+k];
+                if (posArr[i+k] > max[k]) max[k] = posArr[i+k];
+              }
+            }
+            const posAcc = accessors.length;
+            accessors.push({ bufferView: pushBufferView(posArr, 34962), componentType: 5126, count: pos.count, type: 'VEC3', min, max });
+            const attrs = { POSITION: posAcc };
+            if (norm) {
+              const normAcc = accessors.length;
+              accessors.push({ bufferView: pushBufferView(new Float32Array(norm.array), 34962), componentType: 5126, count: norm.count, type: 'VEC3' });
+              attrs.NORMAL = normAcc;
+            }
+            const prim = { attributes: attrs, material: getMatIndex(obj.material) };
+            if (idxAttr) {
+              const idxAcc = accessors.length;
+              accessors.push({ bufferView: pushBufferView(new Uint32Array(idxAttr.array), 34963), componentType: 5125, count: idxAttr.count, type: 'SCALAR' });
+              prim.indices = idxAcc;
+            }
+            node.mesh = meshes.length;
+            meshes.push({ name: obj.name || 'Mesh', primitives: [prim] });
+          }
+        }
+        const nodeIdx = nodes.length;
+        nodes.push(node);
+        if (obj.children && obj.children.length > 0) {
+          node.children = obj.children.map(ch => processNode(ch));
+        }
+        return nodeIdx;
+      }
+
+      const rootIdx = processNode(rootObj);
+      const gltf = {
+        asset: { version: '2.0', generator: 'Freeciv Isometric Voxel Terrain Studio' },
+        scene: 0, scenes: [{ nodes: [rootIdx] }],
+        nodes, meshes, materials, accessors, bufferViews,
+        buffers: [{ byteLength: byteOffset }]
+      };
+      const jsonBytes = new TextEncoder().encode(JSON.stringify(gltf));
+      const jsonPad = (4 - (jsonBytes.byteLength % 4)) % 4;
+      const jsonChunkLen = jsonBytes.byteLength + jsonPad;
+      const totalLen = 12 + 8 + jsonChunkLen + 8 + byteOffset;
+      const out = new ArrayBuffer(totalLen);
+      const dv = new DataView(out), u8 = new Uint8Array(out);
+      dv.setUint32(0, 0x46546C67, true); dv.setUint32(4, 2, true); dv.setUint32(8, totalLen, true);
+      dv.setUint32(12, jsonChunkLen, true); dv.setUint32(16, 0x4E4F534A, true);
+      u8.set(jsonBytes, 20);
+      for (let i = 0; i < jsonPad; i++) u8[20 + jsonBytes.byteLength + i] = 0x20;
+      const binOff = 20 + jsonChunkLen;
+      dv.setUint32(binOff, byteOffset, true); dv.setUint32(binOff + 4, 0x004E4942, true);
+      let wp = binOff + 8;
+      for (const c of binChunks) { u8.set(c, wp); wp += c.byteLength; }
+      return out;
+    }
+
+    document.getElementById('btn-export-glb').addEventListener('click', () => {
+      const filename = isMapMode
+        ? `freeciv-random-map-6x6${blendNeighbors ? '-blended' : ''}.glb`
+        : (isGridMode
+          ? `freeciv-voxel-all-19-tiles${blendNeighbors ? '-blended' : ''}.glb`
+          : `freeciv-tile-${TILES_META[activeIndex].num}-${TILES_META[activeIndex].id}.glb`);
+      try {
+        const glbBuffer = exportObjectToGLB(activeRoot);
+        const blob = new Blob([glbBuffer], { type: 'model/gltf-binary' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.style.display = 'none'; a.href = url; a.download = filename;
+        document.body.appendChild(a); a.click(); document.body.removeChild(a);
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+        showToast(`Exported ${filename} (${(blob.size / 1024).toFixed(1)} KB)`);
+      } catch (err) {
+        showToast('Export error: ' + err.message);
+      }
+    });
+
+    window.addEventListener('keydown', (e) => {
+      if (e.key === 'ArrowLeft') document.getElementById('btn-prev').click();
+      if (e.key === 'ArrowRight') document.getElementById('btn-next').click();
+      if (e.key === 'g' || e.key === 'G') document.getElementById('btn-grid-mode').click();
+      if (e.key === 'm' || e.key === 'M') document.getElementById('btn-map-mode').click();
+      if (e.key === 'b' || e.key === 'B') document.getElementById('btn-blend').click();
+      if (e.key === 'i' || e.key === 'I') document.getElementById('btn-improvements').click();
+      if (e.key === 'u' || e.key === 'U') document.getElementById('btn-units').click();
+    });
+
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    const clock = new THREE.Clock();
+    function animate() {
+      requestAnimationFrame(animate);
+      const t = clock.getElapsedTime();
+      if (isAnimating) {
+        activeRoot.children.forEach((tile) => {
+          if (tile.userData.waterwheel) tile.userData.waterwheel.rotation.x = t * 1.1;
+          if (tile.userData.animWater) tile.userData.animWater.position.y = Math.sin(t * 1.8) * 0.025;
+          tile.traverse((obj) => { if (obj.userData && obj.userData.rotor) obj.userData.rotor.rotation.y = t * 10.0; });
+        });
+      }
+      controls.update();
+      renderer.render(scene, camera);
+    }
+
+    lucide.createIcons();
+    renderActiveScene();
+    resetCamera();
+    animate();
+  </script>
+</body>
+</html>
